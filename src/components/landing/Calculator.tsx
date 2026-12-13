@@ -88,7 +88,7 @@ export function CalculatorCard({ className = "" }: { className?: string }) {
                 />
                 <div>
                   <div className="mb-2 flex justify-between text-xs text-muted">
-                    <span>Principal (locked, untouched)</span>
+                    <span>Principal (stays in the vault)</span>
                     <span>Spendable yield / yr</span>
                   </div>
                   <div className="flex h-3 overflow-hidden rounded-full bg-white/10">

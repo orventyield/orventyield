@@ -6,29 +6,24 @@ import { BankCashout } from "@/components/dashboard/BankCashout";
 import { AmountDialog } from "@/components/dashboard/mainnet/AmountDialog";
 import { BridgeDepositDialog } from "@/components/dashboard/mainnet/BridgeDepositDialog";
 import { LinkedCardPanel } from "@/components/dashboard/cards/LinkedCardPanel";
+import { OrventCardSoon } from "@/components/dashboard/cards/OrventCardSoon";
 import { SpendShortcuts } from "@/components/dashboard/mainnet/SpendShortcuts";
 import { CashoutPanel } from "@/components/dashboard/mainnet/CashoutPanel";
 import { MainnetVaultOverview, type VaultModal } from "@/components/dashboard/mainnet/MainnetVaultOverview";
 import { VoucherPanel } from "@/components/dashboard/mainnet/VoucherPanel";
-import { PosSimulator } from "@/components/dashboard/PosSimulator";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useSafeAccount } from "@/features/account/useSafeAccount";
-import { useCardSuite } from "@/features/card/useCardSuite";
 import { CASHOUT_FORBIDDEN, useCashout } from "@/features/cashout/useCashout";
 import { buildLedger } from "@/features/ledger/mainnetLedger";
 import { useSafeIdleUsdc } from "@/features/deposit/useSafeIdleUsdc";
 import { useAppMode } from "@/features/mode/AppModeProvider";
-import type { SpendResult } from "@/features/vault/useVaultState";
 import { useVoucherShop } from "@/features/vouchers/useVoucherShop";
 import { maxPrincipalWithdrawal, maxYieldWithdrawal } from "@/lib/aave/position";
-import { formatExpiry } from "@/lib/immersve/stage";
 import { gasWarning } from "@/lib/yieldEngine";
-import { authCode, type CardDetails } from "@/utils/card";
 
 const EXPLORER = "https://arbiscan.io";
 
-// Same five tabs, in the same order, as the Playground.
-type Tab = "overview" | "pos" | "vouchers" | "cashout" | "activity";
+type Tab = "overview" | "vouchers" | "cashout" | "activity";
 type Modal = VaultModal;
 
 function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -43,7 +38,7 @@ export function ConnectGate() {
         <div className="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-cyan/30 bg-cyan/10 text-2xl" aria-hidden="true">🔐</div>
         <h2 className="text-xl font-bold text-fg">Connect your wallet</h2>
         <p className="mx-auto max-w-sm text-sm text-muted">
-          Deposit USDC into your own Safe. It earns yield on Aave, your principal stays locked, and you spend only the yield.
+          Deposit into your own Safe: USDC earns yield on Aave (Arbitrum One), USDG on Morpho (Robinhood Chain). Your principal stays in the vault, and only the yield is spendable.
         </p>
         <div className="flex flex-col justify-center gap-2 sm:flex-row">
           <button
@@ -54,10 +49,11 @@ export function ConnectGate() {
           >
             Connect wallet
           </button>
-          <button type="button" onClick={() => setMode("playground")} className="min-h-12 rounded-xl border border-white/10 px-6 text-sm font-semibold text-fg hover:bg-white/5">
+          <button type="button" data-testid="gate-playground" onClick={() => setMode("playground")} className="min-h-12 rounded-xl border border-white/10 px-6 text-sm font-semibold text-fg hover:bg-white/5">
             Try the playground
           </button>
         </div>
+        <p className="text-[11px] text-muted">The playground is a simulated demo with example numbers. Nothing in it is real money.</p>
       </div>
     </Card>
   );
@@ -76,7 +72,7 @@ function Skeleton() {
 export function MainnetDashboard() {
   const a = useSafeAccount();
   const { idleUsdc } = useSafeIdleUsdc(a.safe);
-  const { openWalletModal } = useAppMode();
+  const { openWalletModal, setNetwork } = useAppMode();
   const [tab, setTab] = useState<Tab>("overview");
   const [modal, setModal] = useState<Modal>(null);
   const [toWallet, setToWallet] = useState(true);
@@ -84,17 +80,10 @@ export function MainnetDashboard() {
   const snap = a.snapshot;
   const yieldMax = snap ? maxYieldWithdrawal(snap) : 0n;
 
-  // One card flow and one voucher shop for the whole dashboard, so state survives tab switches.
-  const principalMax = snap ? maxPrincipalWithdrawal(snap) : 0n;
-  const suite = useCardSuite({ maxYield: yieldMax, maxPrincipal: principalMax, pay: a.payFromYield, payPrincipal: a.payFromPrincipal, exec: a.execFromSafe });
   const shop = useVoucherShop({ owner: a.owner, safe: a.safe, maxYield: yieldMax, pay: a.payFromYield, enabled: tab === "vouchers" });
-  const cardTxs = useMemo(
-    () => suite.cardTransactions.filter((t) => t.creditDebitIndicator !== "credit").map((t) => ({ id: t.id, amountCents: Number(t.amount) || 0, merchant: t.cardAcceptor?.name ?? "Merchant", timestamp: Date.parse(t.transactionDate) || 0 })),
-    [suite.cardTransactions],
-  );
   const forbiddenDest = useMemo(() => [...CASHOUT_FORBIDDEN, a.safe ?? "", a.owner ?? ""], [a.safe, a.owner]);
   const cashout = useCashout({ maxYield: yieldMax, pay: a.payFromYield, forbidden: forbiddenDest, enabled: tab === "cashout" });
-  const ledger = useMemo(() => (a.safe ? buildLedger(snap?.events ?? [], a.safe, shop.history, explorer, cardTxs) : []), [a.safe, snap?.events, shop.history, explorer, cardTxs]);
+  const ledger = useMemo(() => (a.safe ? buildLedger(snap?.events ?? [], a.safe, shop.history, explorer) : []), [a.safe, snap?.events, shop.history, explorer]);
 
   const close = () => {
     if (a.busy) return;
@@ -104,33 +93,6 @@ export function MainnetDashboard() {
   const openModal = (m: Modal) => {
     a.clearMessages();
     setModal(m);
-  };
-
-  // The POS terminal tests a swipe against the balance that is REALLY on the card (funded from earned yield). It never charges anything.
-  const active = suite.stage.stage === "active" ? suite.stage.card : null;
-  const posCard: CardDetails | null = active
-    ? { pan: `${active.panFirst6}••••••${active.panLast4}`, cvv: "", expiry: formatExpiry(active.expiry), network: "mastercard" }
-    : null;
-  const allowanceUsd = suite.cardBalanceCents / 100;
-  const previewSpend = (amountUsd: number, merchant: string): SpendResult => {
-    if (!active) return { success: false, error: "CARD NOT ACTIVE" };
-    if (active.isBlocked) return { success: false, error: "CARD BLOCKED" };
-    if (suite.cardBalanceCents <= 0) return { success: false, error: "CARD NOT FUNDED" };
-    if (amountUsd > allowanceUsd + 1e-9) return { success: false, error: "EXCEEDS CARD BALANCE" };
-    const now = new Date();
-    return {
-      success: true,
-      source: "mainnet-preview",
-      receipt: {
-        authCode: authCode(`${active.id}:${merchant}:${amountUsd}:${now.getTime()}`),
-        timestampIso: now.toISOString(),
-        merchant,
-        amountUsd,
-        txHash: null,
-        funding: { fromYield: amountUsd },
-        source: "mainnet-preview",
-      },
-    };
   };
 
   if (a.status === "disconnected") return <ConnectGate />;
@@ -166,7 +128,6 @@ export function MainnetDashboard() {
         onChange={setTab}
         tabs={[
           { id: "overview", label: "Vault & Card", icon: "🏛️", testId: "tab-vault" },
-          { id: "pos", label: "POS Terminal Simulator", icon: "💳", testId: "tab-pos" },
           { id: "vouchers", label: "Voucher Store", icon: "🎁", testId: "tab-vouchers" },
           { id: "cashout", label: "1-Click Bank / UPI", icon: "🏦", testId: "tab-cashout" },
           { id: "activity", label: `Ledger (${ledger.length})`, icon: "📜", testId: "tab-activity" },
@@ -186,9 +147,7 @@ export function MainnetDashboard() {
                 owner: a.owner,
                 safe: a.safe,
                 yieldMax,
-                principalMax,
                 payFromYield: a.payFromYield,
-                payFromPrincipal: a.payFromPrincipal,
                 steps: a.steps,
                 busy: a.busy,
                 error: a.error,
@@ -196,38 +155,15 @@ export function MainnetDashboard() {
                 clearMessages: a.clearMessages,
                 gasWarning: a.status === "ready" ? gasWarning("aave", a.walletEth) : null,
                 explorer,
+                onSwitchNetwork: setNetwork,
               }}
             />
           </div>
           <div className="lg:col-span-6">
-            {posCard ? (
-              <PosSimulator
-                card={posCard}
-                isCardFrozen={!!active?.isBlocked}
-                spendableUsd={allowanceUsd}
-                onSpendCard={previewSpend}
-                live
-              />
-            ) : (
-              <div data-testid="pos-locked" className="h-full rounded-2xl glass-card p-5">
-                <h3 className="text-base font-bold text-fg">POS Merchant Terminal</h3>
-                <p className="mt-2 text-sm text-muted">Link your card and fund it with earned yield first. Then you can test a swipe at Uber, Starbucks or Amazon against the money on your card.</p>
-              </div>
-            )}
+            <OrventCardSoon />
           </div>
         </div>
         <ActivityFeed transactions={ledger.slice(0, 5)} live />
-      </div>
-      )}
-
-      {tab === "pos" && (
-      <div className="space-y-6">
-        {posCard ? (
-          <PosSimulator card={posCard} isCardFrozen={!!active?.isBlocked} spendableUsd={allowanceUsd} onSpendCard={previewSpend} live />
-        ) : (
-          <div className="rounded-2xl glass-card p-5 text-sm text-muted">Get your virtual card on the Vault &amp; Card tab to test spending here.</div>
-        )}
-        <ActivityFeed transactions={ledger.filter((t) => t.type === "card_spend")} live />
       </div>
       )}
 
@@ -301,7 +237,7 @@ export function MainnetDashboard() {
         onClose={close}
         testId="yield-dialog"
         title="Withdraw yield"
-        intro="Only the yield you have earned can leave. Your principal stays locked in Aave."
+        intro="Only the yield you have earned can leave here. Your principal stays in Aave."
         max={yieldMax}
         maxLabel="Yield available"
         confirmLabel="Withdraw yield"

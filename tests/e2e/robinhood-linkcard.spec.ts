@@ -79,16 +79,20 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
     await rpc("evm_mine");
     const safe = ((await page.getByTestId("safe-address").textContent()) ?? "").trim();
 
-    // The panel is for THIS chain: SolCard, USDG, Robinhood Chain (not RedotPay / USDC)
+    // The panel is for THIS chain: USDG on Robinhood Chain. RedotPay and Avici (USDC on Arbitrum One) cannot be picked here.
     await expect(page.getByTestId("card-network-badge")).toHaveText("Robinhood Chain · USDG");
+    await expect(page.getByTestId("card-get")).not.toContainText("RedotPay");
+    await page.getByTestId("link-card-open").click();
+    await expect(page.getByTestId("card-provider-redotpay")).toBeDisabled();
+    await expect(page.getByTestId("card-provider-avici")).toBeDisabled();
+    await expect(page.getByTestId("card-provider-switch-redotpay")).toContainText("Switch to Arbitrum One");
+    await page.getByTestId("card-provider-solcard").click();
+    await expect(page.getByTestId("card-link-rail")).toContainText("USDG on Robinhood Chain");
     const link = page.getByTestId("card-provider-link");
     await expect(link).toHaveAttribute("href", "https://www.solcard.cc");
     await expect(link).toHaveAttribute("target", "_blank");
     expect(await link.getAttribute("rel")).toContain("noopener");
-    await expect(page.getByTestId("card-get")).not.toContainText("RedotPay");
-    await expect(page.getByTestId("card-caution")).toContainText("confirm the network name");
-
-    await page.getByTestId("link-card-open").click();
+    await expect(page.getByTestId("card-link-dialog")).toContainText("confirm the network name");
     const input = page.getByTestId("card-address-input");
     const bad: [string, RegExp][] = [
       [USDG, /token or protocol/],
@@ -121,7 +125,7 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
     await page.getByTestId("card-test-confirm").click();
     await expect(page.getByTestId("card-status")).toHaveText("Verified");
 
-    // Add $0.50 from yield, then exactly $10 from principal
+    // Add $0.50 from yield. Principal can never be chosen.
     await page.getByTestId("card-add-open").click();
     await expect(page.getByTestId("network-badge")).toHaveText("Robinhood Chain · USDG");
     await page.getByTestId("amount-input").fill("0.5");
@@ -131,14 +135,11 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
     await page.getByRole("button", { name: "Done" }).click();
 
     await page.getByTestId("card-add-open").click();
-    await page.getByTestId("card-source-principal").check();
-    await page.getByTestId("preset-10").click();
-    await page.getByTestId("amount-confirm").click();
-    await expect(page.getByTestId("tx-success")).toBeVisible({ timeout: 120_000 });
-    expect(await got()).toBe(11_500_000n);
+    await expect(page.getByTestId("card-source-principal")).toHaveCount(0);
+    await expect(page.getByTestId("card-yield-only")).toBeVisible();
+    await page.keyboard.press("Escape");
     expect(await usdgOf(safe)).toBe(0n);
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByTestId("principal-value")).toHaveText("$4,990.00", { timeout: 30_000 });
+    await expect(page.getByTestId("principal-value")).toHaveText("$5,000.00");
     expect(errors).toEqual([]);
   });
 
@@ -155,10 +156,13 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
     const panel = page.getByTestId("linked-card-panel");
     await panel.scrollIntoViewIfNeeded();
     expect(await stickingOut()).toBe(0);
-    for (const id of ["card-provider-link", "link-card-open"]) expect((await page.getByTestId(id).boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await page.getByTestId("link-card-open").boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await panel.screenshot({ path: testInfo.outputPath("linkcard-get.png") });
 
     await page.getByTestId("link-card-open").click();
+    for (const id of ["card-provider-solcard", "card-provider-other"]) expect((await page.getByTestId(id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44);
+    await page.getByTestId("card-provider-solcard").click();
+    expect((await page.getByTestId("card-provider-link").boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await page.getByTestId("card-address-input").fill(CARD);
     await page.getByTestId("card-address-ack").check();
     const dlg = (await page.getByRole("dialog").boundingBox())!;
@@ -177,7 +181,7 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
 
     // With no yield yet the test cannot start from yield, and the reason is shown: it never silently falls back to principal
     await page.getByTestId("card-test-open").click();
-    await expect(page.getByTestId("card-source-yield")).toBeChecked();
+    await expect(page.getByTestId("card-source-principal")).toHaveCount(0);
     await expect(page.getByTestId("card-test-send")).toBeDisabled();
     await expect(page.getByTestId("card-test-hint")).toContainText("earned");
   });

@@ -3,7 +3,7 @@ import { Web3Provider } from "@/components/providers/Web3Provider";
 
 export const metadata: Metadata = {
   title: "Dashboard · OrventYield",
-  description: "Your vault, virtual card and spending in one place.",
+  description: "Connect your wallet: earn on Aave or Morpho from your own Safe, and spend only the yield.",
 };
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

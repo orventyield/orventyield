@@ -2,7 +2,7 @@
 
 import { motion } from "motion/react";
 import { useState } from "react";
-import { ChipEmblem, ContactlessWave, MastercardMark } from "@/components/ui/CardParts";
+import { ChipEmblem, ContactlessWave } from "@/components/ui/CardParts";
 import { Logo } from "@/components/ui/Icons";
 import { formatPan, type CardDetails } from "@/utils/card";
 
@@ -17,15 +17,13 @@ interface CardManagerProps {
   spendableUsd: number;
 }
 
-function NetworkBadge({ network }: { network: CardDetails["network"] }) {
-  if (network === "visa") {
-    return (
-      <span aria-label="Visa" className="text-base font-black italic tracking-tight text-cyan">
-        VISA
-      </span>
-    );
-  }
-  return <MastercardMark className="h-7 w-11" />;
+/** Playground card: no real card network's name or logo, only a plain "demo" mark. */
+function NetworkBadge() {
+  return (
+    <span aria-label="Demo card" className="rounded border border-cyan/40 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-widest text-cyan">
+      DEMO
+    </span>
+  );
 }
 
 export function CardManager({
@@ -48,7 +46,7 @@ export function CardManager({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h3 className="text-base font-bold text-fg flex flex-wrap items-center gap-2">
-            Virtual Debit Card
+            Demo Card
             <span
               data-testid="card-status"
               className={`text-xs px-2.5 py-0.5 rounded-full font-mono font-medium border ${
@@ -138,7 +136,7 @@ export function CardManager({
                 </div>
                 <div className="flex items-center justify-between text-[11px] font-mono text-muted">
                   <span data-testid="card-expiry">VALID THRU {card.expiry}</span>
-                  <NetworkBadge network={card.network} />
+                  <NetworkBadge />
                 </div>
               </div>
 
@@ -170,7 +168,7 @@ export function CardManager({
               </div>
               <div className="flex items-center justify-between px-5 font-mono text-[10px] text-muted/60">
                 <span>orventyield.tech</span>
-                <NetworkBadge network={card.network} />
+                <NetworkBadge />
               </div>
             </div>
           </div>

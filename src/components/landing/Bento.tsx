@@ -2,9 +2,8 @@
 
 import { motion } from "motion/react";
 import { useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { Bank, Bolt, Gift, Repeat, Shield, Snow } from "../ui/Icons";
+import { Bank, Bolt, Gift, Repeat, Shield } from "../ui/Icons";
 import { Reveal, SplitWords, YieldTicker } from "../ui/motion";
-import { VirtualCard } from "./VirtualCard";
 
 function Tile({
   children,
@@ -47,7 +46,7 @@ function Label({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   );
 }
 
-/* ---------- Principal lock ---------- */
+/* ---------- Principal stays put ---------- */
 const PRINCIPAL = 5000;
 const MONTH_YIELD = 14.6; // example: $5,000 at about 3.5% APY
 
@@ -55,11 +54,11 @@ function PrincipalTile() {
   const [spend, setSpend] = useState(6);
   return (
     <>
-      <Label icon={<Shield />}>Principal lock</Label>
-      <h3 className="mt-3 text-xl font-bold tracking-tight">Spend the yield. Your principal never moves.</h3>
+      <Label icon={<Shield />}>Principal stays in Aave</Label>
+      <h3 className="mt-3 text-xl font-bold tracking-tight">Spend the yield. Your principal stays in Aave.</h3>
       <div className="mt-6 rounded-2xl border border-line bg-black/20 p-4">
         <div className="flex items-center justify-between text-xs text-muted">
-          <span>Principal · locked</span>
+          <span>Principal · in Aave</span>
           <span className="text-emerald">Unchanged</span>
         </div>
         <p data-testid="demo-principal" className="tabular mt-1 font-mono text-3xl font-extrabold">${PRINCIPAL.toLocaleString("en-US")}.00</p>
@@ -87,61 +86,6 @@ function PrincipalTile() {
         <p className="mt-3 text-xs text-muted">Example values. You can only spend what you have earned.</p>
       </div>
     </>
-  );
-}
-
-/* ---------- Card controls ---------- */
-function CardTile() {
-  const [frozen, setFrozen] = useState(false);
-  const [limit, setLimit] = useState(800);
-  return (
-    <div className="grid h-full items-center gap-8 md:grid-cols-2">
-      <div>
-        <Label icon={<Snow />}>Virtual card</Label>
-        <h3 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">A card that spends your yield, not your stack.</h3>
-        <p className="mt-3 text-muted">Freeze in one tap and cap your monthly draw. Try it, the card is live.</p>
-
-        <div className="mt-6 space-y-6">
-          <div className="flex items-center justify-between rounded-2xl border border-line bg-black/20 p-4">
-            <span className="text-sm font-medium">{frozen ? "Card frozen" : "Card active"}</span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={frozen}
-              aria-label="Freeze card"
-              onClick={() => setFrozen((v) => !v)}
-              className={`relative h-8 w-14 rounded-full transition-colors duration-300 ${frozen ? "bg-cyan" : "bg-white/15"}`}
-            >
-              <motion.span
-                layout
-                transition={{ type: "spring", stiffness: 500, damping: 30 }}
-                className={`absolute top-1 h-6 w-6 rounded-full bg-white shadow ${frozen ? "right-1" : "left-1"}`}
-              />
-            </button>
-          </div>
-          <div>
-            <div className="mb-2 flex justify-between text-sm">
-              <label htmlFor="limit" className="text-muted">
-                Monthly limit
-              </label>
-              <span className="font-mono font-bold">${limit.toLocaleString("en-US")}</span>
-            </div>
-            <input
-              id="limit"
-              type="range"
-              min={100}
-              max={2000}
-              step={50}
-              value={limit}
-              onChange={(e) => setLimit(Number(e.target.value))}
-              style={{ "--fill": `${((limit - 100) / 1900) * 100}%` } as CSSProperties}
-              className="w-full"
-            />
-          </div>
-        </div>
-      </div>
-      <VirtualCard frozen={frozen} className="mx-auto w-full max-w-[400px]" />
-    </div>
   );
 }
 
@@ -186,13 +130,13 @@ function YieldTile() {
 }
 
 /* ---------- Spend ---------- */
-const VOUCHERS = ["Swiggy", "Zomato", "Amazon", "Uber", "Netflix"];
+const VOUCHERS = ["Amazon", "Flipkart", "Swiggy", "Zomato", "Uber"];
 
 function SpendTile() {
   return (
     <>
       <Label icon={<Gift />}>Spend center</Label>
-      <h3 className="mt-3 text-xl font-bold tracking-tight">Vouchers and UPI, straight from yield.</h3>
+      <h3 className="mt-3 text-xl font-bold tracking-tight">Your card, vouchers and UPI, straight from yield.</h3>
       <div className="mt-5 flex flex-wrap gap-2">
         {VOUCHERS.map((v, i) => (
           <motion.span
@@ -229,7 +173,7 @@ function RefillTile() {
   return (
     <>
       <Label icon={<Repeat />}>Yield refills</Label>
-      <h3 className="mt-3 text-xl font-bold tracking-tight">Spend it. Aave refills it.</h3>
+      <h3 className="mt-3 text-xl font-bold tracking-tight">Spend it. The vault refills it.</h3>
       <div className="mt-5 flex items-end justify-between">
         <div>
           <p className="text-xs text-muted">Spendable yield · example</p>
@@ -277,22 +221,19 @@ function SafeTile() {
 export function BentoGrid({ className = "" }: { className?: string }) {
   return (
         <div className={`${className} grid gap-4 sm:gap-5 md:grid-cols-3`}>
-          <Tile className="md:col-span-2">
-            <CardTile />
-          </Tile>
-          <Tile delay={0.08}>
-            <PrincipalTile />
-          </Tile>
-          <Tile delay={0.04}>
+          <Tile>
             <YieldTile />
           </Tile>
-          <Tile delay={0.08}>
-            <SpendTile />
+          <Tile delay={0.06}>
+            <PrincipalTile />
           </Tile>
           <Tile delay={0.12}>
+            <SpendTile />
+          </Tile>
+          <Tile>
             <RefillTile />
           </Tile>
-          <Tile className="md:col-span-3">
+          <Tile className="md:col-span-2" delay={0.06}>
             <SafeTile />
           </Tile>
         </div>

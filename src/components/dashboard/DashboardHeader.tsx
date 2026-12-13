@@ -314,7 +314,8 @@ export function DashboardHeader({ onResetDemo }: { onResetDemo?: () => void }) {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <ForkWalletBadge />
-          {mode === "mainnet" && <NetworkSwitcher />}
+          {/* Before a wallet connects the page is just the connect gate, so the switcher waits (and phones keep their width). */}
+          {mode === "mainnet" && isConnected && <NetworkSwitcher />}
           {mode === "playground" && !isConnected && (
             <span data-testid="demo-badge" className="hidden items-center gap-1.5 rounded-lg border border-amber/30 bg-amber/10 px-2.5 py-1.5 text-xs font-semibold text-amber md:flex">
               <span aria-hidden="true">🧪</span> Demo Mode

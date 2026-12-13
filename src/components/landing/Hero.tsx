@@ -32,13 +32,18 @@ export function Hero() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15, duration: 0.7 }}
-            className="glass inline-flex items-center gap-2.5 rounded-full py-1.5 pl-2 pr-4 text-[13px] text-muted"
+            data-testid="hero-badge"
+            className="glass inline-flex max-w-full items-center gap-2.5 rounded-2xl py-1.5 pl-2 pr-4 text-[13px] leading-snug text-fg/90 sm:rounded-full"
           >
-            <span className="relative grid h-5 w-5 place-items-center">
+            <span className="relative grid h-5 w-5 shrink-0 place-items-center">
               <span className="absolute h-2 w-2 animate-pulse-ring rounded-full bg-emerald" />
               <span className="h-2 w-2 rounded-full bg-emerald" />
             </span>
-            Powered by Safe + Aave · Non-custodial
+            <span>
+              <span className="font-semibold text-emerald">Live now:</span> spend your yield with any crypto card
+              <span className="text-muted/70"> · </span>
+              <span className="text-cyan">OrventYield Card coming soon</span>
+            </span>
           </motion.div>
 
           <h1 className="mt-6 text-[clamp(2.4rem,9vw,4.4rem)] lg:text-[clamp(3.2rem,5.1vw,4.9rem)] font-extrabold leading-[0.98] tracking-[-0.045em]">
@@ -53,8 +58,9 @@ export function Hero() {
             transition={{ delay: 1, duration: 0.8 }}
             className="mt-6 max-w-xl text-[clamp(1.02rem,2.6vw,1.2rem)] leading-relaxed text-muted"
           >
-            Deposit your principal into your own Safe, earn yield on Aave v3, and spend only the yield on vouchers, cashout or a
-            virtual card. Your principal stays locked. No selling, no middlemen holding your keys.
+            Deposit into your own Safe and earn yield: USDC on Aave (Arbitrum One) or USDG on Morpho (Robinhood Chain). Spend
+            only the yield: top up the crypto card you already have, buy vouchers or cash out. Your principal stays in the vault,
+            and only the yield is spendable. Spend today with your card, or ours when it launches.
           </motion.p>
 
           <motion.div
@@ -123,7 +129,7 @@ export function Hero() {
             <p className="text-[11px] uppercase tracking-widest text-muted">Principal · example</p>
             <p className="flex items-center gap-2 font-mono text-xl font-bold text-cyan">
               <span className="h-2 w-2 rounded-full bg-emerald" /> $5,000
-              <span className="text-xs font-medium text-emerald">Locked</span>
+              <span className="text-xs font-medium text-emerald">In Aave</span>
             </p>
           </motion.div>
         </motion.div>

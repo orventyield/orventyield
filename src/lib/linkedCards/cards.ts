@@ -1,9 +1,13 @@
 /**
- * "Link your card": the user gets a card from a third-party provider (their KYC, their card), copies that card's USDC/USDG
- * deposit address, and links it here. OrventYield never issues, holds or sees the card; it only sends the user's own yield
- * (or, by explicit choice, principal) from the user's Safe to that address, on the chain and token the provider accepts.
+ * "Link your card": the user already has (or gets) a crypto card from a third-party provider (their KYC, their card), copies
+ * that card's deposit address, and links it here. OrventYield never issues, holds or sees the card; it only sends the user's
+ * own EARNED YIELD from the user's Safe to that address, on the one chain and token we support for that card.
+ *
+ * Principal never goes to a card. It can only leave through "Withdraw principal", which pays the user's own wallet.
  *
  * Everything that decides whether money may move is a pure function in this file, so it is unit tested:
+ *  - which chain/token combinations exist at all (RAILS: USDC on Arbitrum One, USDG on Robinhood Chain, nothing else),
+ *  - which provider may be used on which of those (CardProvider.networks),
  *  - which address is acceptable (validateCardAddress),
  *  - what a saved record must look like to be trusted again (parseLinkedCards),
  *  - the order of steps (linked -> test sent -> verified) and what each step allows (checkCardSend).
@@ -13,63 +17,95 @@ import { ARBITRUM, ARBITRUM_CHAIN_ID } from "../contracts/arbitrum";
 import { ROBINHOOD, ROBINHOOD_CHAIN_ID } from "../contracts/robinhood";
 
 export type CardNetwork = "arbitrum" | "robinhood";
-export type ProviderId = "redotpay" | "solcard";
+export type CardToken = "USDC" | "USDG";
+export type ProviderId = "redotpay" | "avici" | "solcard" | "other";
 export type CardStatus = "linked" | "test-sent" | "verified";
-export type CardSource = "yield" | "principal";
+
+/** The only chain + token pairs a card can be topped up on. Anything else is refused, because a wrong network can lose funds. */
+export interface CardRail {
+  network: CardNetwork;
+  chainId: number;
+  chainName: string;
+  token: CardToken;
+}
+
+export const RAILS: Readonly<Record<CardNetwork, CardRail>> = {
+  arbitrum: { network: "arbitrum", chainId: ARBITRUM_CHAIN_ID, chainName: "Arbitrum One", token: "USDC" },
+  robinhood: { network: "robinhood", chainId: ROBINHOOD_CHAIN_ID, chainName: "Robinhood Chain", token: "USDG" },
+};
+
+export const railLabel = (network: CardNetwork): string => `${RAILS[network].token} on ${RAILS[network].chainName}`;
 
 export interface CardProvider {
   id: ProviderId;
   name: string;
-  network: CardNetwork;
-  chainId: number;
-  chainName: string;
-  token: "USDC" | "USDG";
-  /** Plain link to the provider's own site: no referral, affiliate or tracking parameters. */
-  siteUrl: string;
-  steps: string[];
+  /** The supported rails this provider accepts deposits on. A provider is only listed if it accepts at least one. */
+  networks: readonly CardNetwork[];
+  /** Plain link to the provider's own site: no referral, affiliate or tracking parameters. Null for "Other card". */
+  siteUrl: string | null;
+  /** One line for lists: what this option is. */
+  blurb: string;
+  steps: (rail: CardRail) => string[];
   caution: string;
 }
 
-const SHARED_CAUTION =
-  "OrventYield is not affiliated with this provider and never issues, holds or sees your card. Money you send is held by the provider under its own terms. Check its fees, limits and whether it is available in your country before you add money.";
+export const SHARED_CAUTION =
+  "OrventYield is not affiliated with any card provider and never issues, holds or sees your card. Money you send is held by the provider under its own terms. Its identity checks (KYC), fees, limits and country availability apply.";
+
+const providerSteps = (name: string, extra: string) => (r: CardRail) => [
+  `Open ${name}, sign up and finish its identity check. ${name} does this, not OrventYield.`,
+  `Create your card in the ${name} app.${extra}`,
+  `In the app, open Deposit, choose ${r.token} and the ${r.chainName} network, and copy the deposit address it shows.`,
+  "Come back here and paste that address.",
+];
 
 export const CARD_PROVIDERS: readonly CardProvider[] = [
   {
     id: "redotpay",
     name: "RedotPay",
-    network: "arbitrum",
-    chainId: ARBITRUM_CHAIN_ID,
-    chainName: "Arbitrum One",
-    token: "USDC",
+    networks: ["arbitrum"],
     siteUrl: "https://www.redotpay.com",
-    steps: [
-      "Open RedotPay, sign up and finish its identity check. RedotPay does this, not OrventYield.",
-      "Create your virtual card in the RedotPay app.",
-      "In the app, open Deposit, choose USDC and the Arbitrum One network, and copy the deposit address it shows.",
-      "Come back here and paste that address.",
-    ],
-    caution: SHARED_CAUTION,
+    blurb: "Crypto card. Top up with USDC on Arbitrum One.",
+    steps: providerSteps("RedotPay", ""),
+    caution: `${SHARED_CAUTION} RedotPay lists the networks it accepts on its in-app Deposit page: confirm USDC on Arbitrum One is shown there before you send.`,
+  },
+  {
+    id: "avici",
+    name: "Avici",
+    networks: ["arbitrum"],
+    siteUrl: "https://avici.money",
+    blurb: "Crypto card. Top up with USDC on Arbitrum One.",
+    steps: providerSteps("Avici", ""),
+    caution: `${SHARED_CAUTION} Avici does not publish its deposit networks on its website: confirm Arbitrum One is offered on Avici's deposit screen before you send.`,
   },
   {
     id: "solcard",
     name: "SolCard",
-    network: "robinhood",
-    chainId: ROBINHOOD_CHAIN_ID,
-    chainName: "Robinhood Chain",
-    token: "USDG",
+    networks: ["robinhood"],
     siteUrl: "https://www.solcard.cc",
-    steps: [
-      "Open SolCard, sign up and finish its identity check. SolCard does this, not OrventYield.",
-      "Create your card in the SolCard app.",
-      "In the app, open Deposit, choose USDG and the Robinhood Chain network, and copy the deposit address it shows.",
+    blurb: "Crypto card. Top up with USDG on Robinhood Chain.",
+    steps: providerSteps("SolCard", ""),
+    caution: `${SHARED_CAUTION} SolCard lists USDG on Robinhood Chain as a deposit option: confirm the network name in its app before you send anything.`,
+  },
+  {
+    id: "other",
+    name: "Other card",
+    networks: ["arbitrum", "robinhood"],
+    siteUrl: null,
+    blurb: "Any card with a USDC (Arbitrum One) or USDG (Robinhood Chain) deposit address.",
+    steps: (r) => [
+      "Open your card app and go to its Deposit or Top up screen.",
+      `Choose ${r.token} and the ${r.chainName} network. If your card does not offer ${r.token} on ${r.chainName}, it cannot be used here: do not pick a different network.`,
+      "Copy the deposit address it shows.",
       "Come back here and paste that address.",
     ],
-    caution: `${SHARED_CAUTION} SolCard's support for USDG on Robinhood Chain comes from its own announcement: confirm the network name in its app before you send anything.`,
+    caution: `${SHARED_CAUTION} Only use a card whose app clearly shows a deposit address for the exact network and token above.`,
   },
 ];
 
-export const providerFor = (network: CardNetwork): CardProvider => CARD_PROVIDERS.find((p) => p.network === network)!;
 export const providerById = (id: string): CardProvider | undefined => CARD_PROVIDERS.find((p) => p.id === id);
+export const supports = (p: CardProvider, network: CardNetwork): boolean => p.networks.includes(network);
+export const providersFor = (network: CardNetwork): CardProvider[] => CARD_PROVIDERS.filter((p) => supports(p, network));
 
 /** The test send: exactly $1.00 (6-decimal USDC/USDG base units). Nothing larger is allowed until the user has seen it arrive. */
 export const TEST_SEND = 1_000_000n;
@@ -113,17 +149,22 @@ export function validateCardAddress(input: string, ctx: AddressContext): Address
 export interface LinkedCard {
   provider: ProviderId;
   network: CardNetwork;
-  token: "USDC" | "USDG";
+  token: CardToken;
   address: Address;
   status: CardStatus;
   linkedAt: number;
 }
 
+/** One linked card per provider per network: "Other card" can be linked once on each chain. */
+export type CardKey = `${ProviderId}:${CardNetwork}`;
+export const cardKey = (c: Pick<LinkedCard, "provider" | "network">): CardKey => `${c.provider}:${c.network}`;
+
 const STATUSES: readonly CardStatus[] = ["linked", "test-sent", "verified"];
 
 /**
- * Read saved cards back from storage. Nothing in storage is trusted: every record is re-checked (known provider, matching chain
- * and token, a valid status, an address that passes validateCardAddress), and one card per provider is kept. Bad records are dropped.
+ * Read saved cards back from storage. Nothing in storage is trusted: every record is re-checked (known provider, a network that
+ * provider supports, that network's token, a valid status, an address that passes validateCardAddress), and one card per
+ * provider per network is kept. Bad records are dropped.
  */
 export function parseLinkedCards(raw: string | null, own: readonly (string | undefined)[]): LinkedCard[] {
   if (!raw) return [];
@@ -138,49 +179,59 @@ export function parseLinkedCards(raw: string | null, own: readonly (string | und
   for (const r of data) {
     const rec = r as Partial<LinkedCard> | null;
     const p = typeof rec?.provider === "string" ? providerById(rec.provider) : undefined;
-    if (!rec || !p || rec.network !== p.network || rec.token !== p.token) continue;
+    if (!rec || !p || (rec.network !== "arbitrum" && rec.network !== "robinhood")) continue;
+    const network = rec.network;
+    if (!supports(p, network) || rec.token !== RAILS[network].token) continue;
     if (!STATUSES.includes(rec.status as CardStatus) || typeof rec.address !== "string") continue;
-    const ok = validateCardAddress(rec.address, { network: p.network, own });
-    if (!ok.ok || out.some((c) => c.provider === p.id)) continue;
-    out.push({ provider: p.id, network: p.network, token: p.token, address: ok.address, status: rec.status as CardStatus, linkedAt: typeof rec.linkedAt === "number" ? rec.linkedAt : 0 });
+    const ok = validateCardAddress(rec.address, { network, own });
+    if (!ok.ok || out.some((c) => cardKey(c) === cardKey({ provider: p.id, network }))) continue;
+    out.push({ provider: p.id, network, token: RAILS[network].token, address: ok.address, status: rec.status as CardStatus, linkedAt: typeof rec.linkedAt === "number" ? rec.linkedAt : 0 });
   }
   return out;
 }
 
-/** Link (or replace) the user's card for a provider. A new or changed address always starts again at "linked": it must be tested. */
-export function linkCard(list: readonly LinkedCard[], provider: CardProvider, address: Address, now: number): LinkedCard[] {
-  return [...list.filter((c) => c.provider !== provider.id), { provider: provider.id, network: provider.network, token: provider.token, address, status: "linked", linkedAt: now }];
+/**
+ * Link (or replace) the user's card for a provider on a network. A new or changed address always starts again at "linked": it
+ * must be tested. A provider on a network it does not support is refused (the list comes back unchanged).
+ */
+export function linkCard(list: readonly LinkedCard[], provider: CardProvider, network: CardNetwork, address: Address, now: number): LinkedCard[] {
+  if (!supports(provider, network)) return [...list];
+  const key = cardKey({ provider: provider.id, network });
+  return [...list.filter((c) => cardKey(c) !== key), { provider: provider.id, network, token: RAILS[network].token, address, status: "linked", linkedAt: now }];
 }
 
 /** The $1 test went out. Only a card that is still being tested can move to "test-sent". */
-export function markTestSent(list: readonly LinkedCard[], id: ProviderId): LinkedCard[] {
-  return list.map((c) => (c.provider === id && c.status !== "verified" ? { ...c, status: "test-sent" as const } : c));
+export function markTestSent(list: readonly LinkedCard[], key: CardKey): LinkedCard[] {
+  return list.map((c) => (cardKey(c) === key && c.status !== "verified" ? { ...c, status: "test-sent" as const } : c));
 }
 
 /** The user saw the test arrive in the card app. Only possible after a test was sent. */
-export function markVerified(list: readonly LinkedCard[], id: ProviderId): LinkedCard[] {
-  return list.map((c) => (c.provider === id && c.status === "test-sent" ? { ...c, status: "verified" as const } : c));
+export function markVerified(list: readonly LinkedCard[], key: CardKey): LinkedCard[] {
+  return list.map((c) => (cardKey(c) === key && c.status === "test-sent" ? { ...c, status: "verified" as const } : c));
 }
 
-export const unlinkCard = (list: readonly LinkedCard[], id: ProviderId): LinkedCard[] => list.filter((c) => c.provider !== id);
+export const unlinkCard = (list: readonly LinkedCard[], key: CardKey): LinkedCard[] => list.filter((c) => cardKey(c) !== key);
 
 export type SendKind = "test" | "add";
 export type SendCheck = { ok: true } | { ok: false; reason: string };
 
+export const OVER_YIELD = "That is more than the yield you have earned. Only earned yield can go to a card; your principal stays in the vault.";
+
 /**
  * May this amount go to this card right now? "test" is exactly $1.00 and only before verification; "add" needs a verified card.
- * `limit` is what the chosen source can release (withdrawable yield, or deposited principal). Never reduced silently: refused.
+ * `yieldLimit` is the earned yield that can be withdrawn right now: the ONLY source a card can be paid from. Never reduced
+ * silently: refused.
  */
-export function checkCardSend(card: Pick<LinkedCard, "status" | "token">, kind: SendKind, source: CardSource, amount: bigint, limit: bigint): SendCheck {
+export function checkCardSend(card: Pick<LinkedCard, "status" | "token">, kind: SendKind, amount: bigint, yieldLimit: bigint): SendCheck {
   if (amount <= 0n) return { ok: false, reason: "Enter an amount greater than zero." };
   if (kind === "test") {
     if (card.status === "verified") return { ok: false, reason: "This card is already verified." };
     if (amount !== TEST_SEND) return { ok: false, reason: "The test send is exactly $1.00." };
-    if (limit < TEST_SEND) return { ok: false, reason: source === "yield" ? `You need at least $1.00 of earned ${card.token} yield for the test, or choose principal.` : `You need at least $1.00 of ${card.token} principal for the test.` };
+    if (yieldLimit < TEST_SEND) return { ok: false, reason: `You need at least $1.00 of earned ${card.token} yield for the test. Yield accrues every second: check back soon.` };
     return { ok: true };
   }
   if (card.status !== "verified") return { ok: false, reason: "Send the $1 test and confirm it arrived before adding more." };
-  if (amount > limit) return { ok: false, reason: source === "yield" ? "That is more than the yield you have earned. Your principal stays locked." : "That is more than your deposited principal." };
+  if (amount > yieldLimit) return { ok: false, reason: OVER_YIELD };
   return { ok: true };
 }
 

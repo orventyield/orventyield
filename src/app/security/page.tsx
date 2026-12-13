@@ -11,18 +11,19 @@ export const metadata: Metadata = {
 
 const THREATS = [
   ["Signing the wrong thing", "Every write is simulated first, and you see the contract, function, amount and chain before signing. Approvals are exact-amount only."],
-  ["Fake or wrong addresses", "Every contract address comes from a single configuration file and is checked against the official Safe and Aave deployment lists. The app only ever talks to those addresses, never to anything a user or a link supplies."],
-  ["Misleading numbers", "No invented APY or balance. Yield and balances are read from Aave and your Safe on-chain, and demos are labelled as examples."],
+  ["Fake or wrong addresses", "Every contract address is pinned in code and checked on-chain against the official Safe, Aave and Morpho deployments. The app only ever talks to those addresses, never to anything a user or a link supplies."],
+  ["Misleading numbers", "No invented APY or balance. Yield and balances are read on-chain from Aave or Morpho and your Safe, and demos are labelled as examples."],
   ["Malicious third-party code", "Voucher providers are reached only through our own small API, so their keys never reach your browser, and nothing a provider sends can sign or move anything from your wallet."],
   ["Leaked secrets", "There are no private keys or server secrets to leak. Public configuration only, and nothing sensitive in the repository."],
   ["Vulnerable dependencies", "Dependencies are locked and checked on every release, and every change that touches the chain goes through a dedicated security review."],
 ];
 
 const RISKS = [
-  ["Variable yield", "Aave's rate moves with market demand and can fall to near zero. Yield is never guaranteed."],
-  ["Smart-contract risk", "Safe and Aave contracts are battle-tested and audited, but not risk-free. Bugs can cause loss of funds."],
-  ["Stablecoin risk", "USDC is a stablecoin issued by Circle. If it loses its peg or is frozen, your balance can lose value or become hard to move."],
-  ["Third-party services", "Card, voucher and off-ramp providers have their own terms, fees, availability and KYC requirements."],
+  ["Variable yield", "Aave and Morpho rates move with market demand and can fall to near zero. Yield is never guaranteed."],
+  ["Smart-contract risk", "Safe, Aave and Morpho contracts are audited, but not risk-free. Bugs can cause loss of funds."],
+  ["Stablecoin risk", "USDC (Circle) and USDG (Paxos) are stablecoins. If one loses its peg or is frozen, your balance can lose value or become hard to move."],
+  ["Third-party services", "Card providers (RedotPay, Avici, SolCard and others), voucher and off-ramp providers have their own terms, fees, country availability and KYC requirements."],
+  ["Wrong network", "Money sent to a card on the wrong network or token can be lost. The app only allows USDC on Arbitrum One and USDG on Robinhood Chain, asks you to confirm the network, and starts every new card with a $1.00 test."],
   ["Regulation & tax", "Rules differ by country. You are responsible for yours. Nothing here is legal or tax advice."],
 ];
 
@@ -31,7 +32,8 @@ const CHECKLIST = [
   "Read the transaction in your wallet. It should match what the app showed.",
   "Start with a small amount the first time.",
   "Never share your seed phrase. We will never ask.",
-  "Only spend the yield. Your principal is meant to stay in Aave.",
+  "Only spend the yield. Your principal stays in Aave or the Morpho vault.",
+  "Send a small first top-up to a new card, and check the network in your card app.",
   "Revoke approvals you no longer need.",
 ];
 
@@ -84,8 +86,8 @@ export default function SecurityPage() {
         </ul>
         <div className="mt-6">
           <Notice tone="warn">
-            OrventYield is independent and not affiliated with or endorsed by Safe, Aave or Immersve. Crypto involves risk,
-            including loss of funds.
+            OrventYield is independent and not affiliated with or endorsed by Safe, Aave, Morpho, Steakhouse or any card provider
+            (RedotPay, Avici, SolCard or others). Crypto involves risk, including loss of funds.
           </Notice>
         </div>
       </Block>

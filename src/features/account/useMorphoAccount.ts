@@ -321,28 +321,6 @@ export function useMorphoAccount({ active = true }: { active?: boolean } = {}) {
     [owner, safe, guardWithdrawal, run, safeStep],
   );
 
-  /** Pay a third party from the PRINCIPAL, in ONE Safe transaction: the vault pays `amount` straight to `to`. An explicit choice. */
-  const payFromPrincipal = useCallback(
-    async (amount: bigint, to: Address, label: string): Promise<boolean> => {
-      if (!owner || !safe) return false;
-      const data = withdrawToData(amount, to, safe);
-      if (!(await guardWithdrawal("principal", amount, data))) return false;
-      return run(
-        [safeStep("pay-principal", `Pay ${label} from principal`, `Your Safe withdraws exactly ${fmtUsdc(amount)} USDG of your deposited principal from the vault and sends it to ${to.slice(0, 6)}…${to.slice(-4)}. The rest keeps earning yield.`, [{ to: ROBINHOOD.steakhouseUsdgVault, data }])],
-        `Paid ${fmtUsdc(amount)} USDG from your principal.`,
-      );
-    },
-    [owner, safe, guardWithdrawal, run, safeStep],
-  );
-
-  const execFromSafe = useCallback(
-    async (calls: Parameters<typeof safeCall>[0], label: string, detail: string): Promise<boolean> => {
-      if (!owner || !safe || calls.length === 0) return false;
-      return run([safeStep("safe-exec", label, detail, calls)], `${label} done.`);
-    },
-    [owner, safe, run, safeStep],
-  );
-
   const status = !isConnected ? "disconnected" : safeQ.isError || accountQ.isError || walletQ.isError ? "error" : safeQ.isLoading || deployedQ.isLoading || walletQ.isLoading || (deployed && accountQ.isLoading) ? "loading" : "ready";
   const limits = useMemo(() => (snap ? morphoLimits(snap) : { yield: 0n, principal: 0n }), [snap]);
 
@@ -373,8 +351,6 @@ export function useMorphoAccount({ active = true }: { active?: boolean } = {}) {
     withdrawPrincipal,
     withdrawSafeUsdg,
     payFromYield,
-    payFromPrincipal,
-    execFromSafe,
     /** Upfront warning to show above the action buttons: no ETH for gas on Robinhood Chain. Null when fine or still loading. */
     gasWarning: gasWarning("morpho", enabled ? eth.data?.value : undefined),
     onFork,

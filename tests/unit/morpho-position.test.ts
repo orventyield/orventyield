@@ -78,7 +78,7 @@ describe("dual-source validation (VaultV2 max* functions return 0, so liquidity 
   it("blocks zero, over-yield and over-principal; allows exact limits and dust", () => {
     expect(checkMorphoRequest("yield", 0n, p).ok).toBe(false);
     expect(checkMorphoRequest("yield", -1n, p).ok).toBe(false);
-    expect(checkMorphoRequest("yield", 12_000_000n, p)).toEqual({ ok: false, reason: "That is more than the yield you have earned. Your principal stays locked." });
+    expect(checkMorphoRequest("yield", 12_000_000n, p)).toEqual({ ok: false, reason: "That is more than the yield you have earned. Only the yield is spendable; your principal stays in the vault." });
     expect(checkMorphoRequest("yield", 11_999_999n, p).ok).toBe(true);
     expect(checkMorphoRequest("yield", 1n, p).ok).toBe(true);
     expect(checkMorphoRequest("principal", 1_000_000_001n, p)).toEqual({ ok: false, reason: "That is more than your deposited principal." });

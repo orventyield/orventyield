@@ -153,6 +153,11 @@ export function Magnetic({ children, className }: { children: ReactNode; classNa
 }
 
 /** Number that counts up when visible. */
+/**
+ * A number that counts up when scrolled into view. The FINAL value is what the server renders, so the HTML, crawlers, link
+ * previews and no-JS readers always see the real figure ("100%", never "0%"). The count-up is only a client-side flourish on
+ * top, skipped for zero and for prefers-reduced-motion.
+ */
 export function CountUp({
   to,
   decimals = 0,
@@ -168,8 +173,10 @@ export function CountUp({
 }) {
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, margin: "-40px" });
+  const reduce = useReducedMotion();
+  const final = `${prefix}${to.toFixed(decimals)}${suffix}`;
   useEffect(() => {
-    if (!inView || !ref.current) return;
+    if (!inView || !ref.current || reduce || to === 0) return;
     const el = ref.current;
     const c = animate(0, to, {
       duration: 1.6,
@@ -177,14 +184,18 @@ export function CountUp({
       onUpdate: (v) => {
         el.textContent = `${prefix}${v.toFixed(decimals)}${suffix}`;
       },
+      onComplete: () => {
+        el.textContent = final;
+      },
     });
-    return () => c.stop();
-  }, [inView, to, decimals, prefix, suffix]);
+    return () => {
+      c.stop();
+      el.textContent = final;
+    };
+  }, [inView, reduce, to, decimals, prefix, suffix, final]);
   return (
     <span ref={ref} className={className}>
-      {prefix}
-      {(0).toFixed(decimals)}
-      {suffix}
+      {final}
     </span>
   );
 }

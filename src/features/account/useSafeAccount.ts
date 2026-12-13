@@ -243,7 +243,7 @@ export function useSafeAccount({ active = true }: { active?: boolean } = {}) {
     (amount: bigint, toWallet: boolean) => {
       if (!owner || !safe || !snap || amount <= 0n) return;
       if (amount > maxYieldWithdrawal(snap)) {
-        setError("That is more than the yield you have earned. Your principal stays locked.");
+        setError("That is more than the yield you have earned. Only earned yield can be spent; your principal stays in Aave.");
         return;
       }
       const calls = [{ to: ARBITRUM.aavePool, data: withdrawYieldData(amount, safe) }, ...(toWallet ? [{ to: ARBITRUM.usdc, data: transferData(owner, amount) }] : [])];
@@ -263,7 +263,7 @@ export function useSafeAccount({ active = true }: { active?: boolean } = {}) {
     async (amount: bigint, to: Address, label: string): Promise<boolean> => {
       if (!owner || !safe || !snap || amount <= 0n) return false;
       if (amount > maxYieldWithdrawal(snap)) {
-        setError("That is more than the yield you have earned. Your principal stays locked.");
+        setError("That is more than the yield you have earned. Only earned yield can be spent; your principal stays in Aave.");
         return false;
       }
       const calls = [
@@ -276,35 +276,6 @@ export function useSafeAccount({ active = true }: { active?: boolean } = {}) {
       );
     },
     [owner, safe, snap, run, safeStep],
-  );
-
-  /**
-   * Pay a third party from the PRINCIPAL, in ONE Safe transaction: the Safe withdraws exactly `amount` from Aave straight to
-   * `to`. Only for an explicit, user-chosen spend of principal (adding money to the card). The remaining balance keeps earning yield, and
-   * the principal figure drops by exactly `amount` (a Withdraw event whose recipient is not the Safe).
-   */
-  const payFromPrincipal = useCallback(
-    async (amount: bigint, to: Address, label: string): Promise<boolean> => {
-      if (!owner || !safe || !snap || amount <= 0n) return false;
-      if (amount > maxPrincipalWithdrawal(snap)) {
-        setError("That is more than your deposited principal.");
-        return false;
-      }
-      return run(
-        [safeStep("pay-principal", `Pay ${label} from principal`, `Your Safe withdraws exactly ${fmtUsdc(amount)} USDC of your deposited principal from Aave and sends it to ${to.slice(0, 6)}…${to.slice(-4)}. The rest keeps earning yield.`, [{ to: ARBITRUM.aavePool, data: withdrawPrincipalData(amount, to) }])],
-        `Paid ${fmtUsdc(amount)} USDC from your principal.`,
-      );
-    },
-    [owner, safe, snap, run, safeStep],
-  );
-
-  /** Run arbitrary, already-validated calls from the Safe in one transaction (e.g. take money back from the card issuer). */
-  const execFromSafe = useCallback(
-    async (calls: Parameters<typeof safeCall>[0], label: string, detail: string): Promise<boolean> => {
-      if (!owner || !safe || calls.length === 0) return false;
-      return run([safeStep("safe-exec", label, detail, calls)], `${label} done.`);
-    },
-    [owner, safe, run, safeStep],
   );
 
   const withdrawPrincipal = useCallback(
@@ -382,8 +353,6 @@ export function useSafeAccount({ active = true }: { active?: boolean } = {}) {
     deposit,
     withdrawYield,
     payFromYield,
-    payFromPrincipal,
-    execFromSafe,
     withdrawPrincipal,
     supplyIdle,
     /** The wallet is connected on another supported network (reads and bridging still work; Arbitrum writes switch on demand). */

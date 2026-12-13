@@ -13,10 +13,10 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://orventyield.tech"),
   title: "OrventYield: Spend the yield. Keep the principal.",
   description:
-    "A non-custodial yield neobank. Deposit USDC into your own Safe, watch yield tick live, and spend the yield while your principal stays put.",
+    "A non-custodial yield neobank. Earn on USDC (Aave, Arbitrum One) or USDG (Morpho, Robinhood Chain) from your own Safe, and spend only the yield with the crypto card you already have.",
   openGraph: {
     title: "OrventYield: Spend the yield. Keep the principal.",
-    description: "Live yield, a virtual card and real-world spending, without selling your crypto.",
+    description: "Spend your yield today with any crypto card. Your principal stays in the vault. OrventYield Card coming soon.",
     type: "website",
     siteName: "OrventYield",
   },

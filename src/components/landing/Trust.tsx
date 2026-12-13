@@ -8,7 +8,7 @@ const STATS = [
 ];
 
 const POINTS = [
-  "Built on Safe and Aave, with no contracts of our own",
+  "Built on Safe, Aave and Morpho, with no contracts of our own",
   "Every transaction is simulated before you sign it",
   "Exact-amount approvals only, never unlimited",
   "You always see the contract, function and amount",

@@ -6,30 +6,26 @@ import { ActivityFeed } from "@/components/dashboard/ActivityFeed";
 import { BankCashout } from "@/components/dashboard/BankCashout";
 import { ConnectGate } from "@/components/dashboard/MainnetDashboard";
 import { LinkedCardPanel } from "@/components/dashboard/cards/LinkedCardPanel";
+import { OrventCardSoon } from "@/components/dashboard/cards/OrventCardSoon";
 import { AmountDialog } from "@/components/dashboard/mainnet/AmountDialog";
 import { BridgeDepositDialog } from "@/components/dashboard/mainnet/BridgeDepositDialog";
 import { CashoutPanel } from "@/components/dashboard/mainnet/CashoutPanel";
 import { SpendShortcuts } from "@/components/dashboard/mainnet/SpendShortcuts";
 import { VoucherPanel } from "@/components/dashboard/mainnet/VoucherPanel";
 import { MorphoVaultOverview, type MorphoModal } from "@/components/dashboard/robinhood/MorphoVaultOverview";
-import { PosSimulator } from "@/components/dashboard/PosSimulator";
 import { SegmentedTabs } from "@/components/ui/SegmentedTabs";
 import { useMorphoAccount } from "@/features/account/useMorphoAccount";
 import { useMorphoApy } from "@/features/account/useMorphoApy";
-import { useCardSuite } from "@/features/card/useCardSuite";
 import { CASHOUT_FORBIDDEN, useCashout } from "@/features/cashout/useCashout";
 import { buildLedger } from "@/features/ledger/mainnetLedger";
 import { useAppMode } from "@/features/mode/AppModeProvider";
-import type { SpendResult } from "@/features/vault/useVaultState";
 import { useVoucherShop } from "@/features/vouchers/useVoucherShop";
 import type { PoolEvent } from "@/lib/aave/position";
 import { ROBINHOOD, ROBINHOOD_CHAIN_ID, ROBINHOOD_EXPLORER } from "@/lib/contracts/robinhood";
-import { formatExpiry } from "@/lib/immersve/stage";
-import { authCode, type CardDetails } from "@/utils/card";
 
-type Tab = "overview" | "pos" | "vouchers" | "cashout" | "activity";
+type Tab = "overview" | "vouchers" | "cashout" | "activity";
 
-/** Mainnet on Robinhood Chain: 1:1 functional & layout parity with Arbitrum One (Vault, Card, POS, Vouchers, Cashout, Activity). */
+/** Mainnet on Robinhood Chain: same layout and features as Arbitrum One (Vault, Card top-up, Vouchers, Cashout, Activity). */
 export function RobinhoodDashboard() {
   const m = useMorphoAccount();
   const { apy } = useMorphoApy();
@@ -40,15 +36,6 @@ export function RobinhoodDashboard() {
   const explorer = m.onFork ? undefined : ROBINHOOD_EXPLORER;
 
   const yieldMax = m.limits.yield;
-  const principalMax = m.limits.principal;
-  const suite = useCardSuite({
-    maxYield: yieldMax,
-    maxPrincipal: principalMax,
-    pay: m.payFromYield,
-    payPrincipal: m.payFromPrincipal,
-    exec: m.execFromSafe,
-  });
-
   const shop = useVoucherShop({
     owner: m.owner,
     safe: m.safe,
@@ -57,19 +44,6 @@ export function RobinhoodDashboard() {
     enabled: tab === "vouchers",
   });
 
-  const cardTxs = useMemo(
-    () =>
-      suite.cardTransactions
-        .filter((t) => t.creditDebitIndicator !== "credit")
-        .map((t) => ({
-          id: t.id,
-          amountCents: Number(t.amount) || 0,
-          merchant: t.cardAcceptor?.name ?? "Merchant",
-          timestamp: Date.parse(t.transactionDate) || 0,
-        })),
-    [suite.cardTransactions],
-  );
-
   const forbiddenDest = useMemo(() => [...CASHOUT_FORBIDDEN, m.safe ?? "", m.owner ?? ""], [m.safe, m.owner]);
   const cashout = useCashout({
     maxYield: yieldMax,
@@ -77,38 +51,6 @@ export function RobinhoodDashboard() {
     forbidden: forbiddenDest,
     enabled: tab === "cashout",
   });
-
-  const active = suite.stage.stage === "active" ? suite.stage.card : null;
-  const posCard: CardDetails | null = active
-    ? {
-        pan: `${active.panFirst6}••••••${active.panLast4}`,
-        cvv: "",
-        expiry: formatExpiry(active.expiry),
-        network: "mastercard",
-      }
-    : null;
-
-  const allowanceUsd = suite.cardBalanceCents / 100;
-  const previewSpend = (amountUsd: number, merchant: string): SpendResult => {
-    if (!active) return { success: false, error: "CARD NOT ACTIVE" };
-    if (active.isBlocked) return { success: false, error: "CARD BLOCKED" };
-    if (suite.cardBalanceCents <= 0) return { success: false, error: "CARD NOT FUNDED" };
-    if (amountUsd > allowanceUsd + 1e-9) return { success: false, error: "EXCEEDS CARD BALANCE" };
-    const now = new Date();
-    return {
-      success: true,
-      source: "mainnet-preview",
-      receipt: {
-        authCode: authCode(`${active.id}:${merchant}:${amountUsd}:${now.getTime()}`),
-        timestampIso: now.toISOString(),
-        merchant,
-        amountUsd,
-        txHash: null,
-        funding: { fromYield: amountUsd },
-        source: "mainnet-preview",
-      },
-    };
-  };
 
   const snap = m.snapshot;
   const poolEvents: PoolEvent[] = useMemo(
@@ -124,8 +66,8 @@ export function RobinhoodDashboard() {
   );
 
   const ledger = useMemo(
-    () => (m.safe ? buildLedger(poolEvents, m.safe, shop.history, explorer, cardTxs) : []),
-    [m.safe, poolEvents, shop.history, explorer, cardTxs],
+    () => (m.safe ? buildLedger(poolEvents, m.safe, shop.history, explorer) : []),
+    [m.safe, poolEvents, shop.history, explorer],
   );
 
   if (m.status === "disconnected") return <ConnectGate />;
@@ -175,7 +117,6 @@ export function RobinhoodDashboard() {
         onChange={setTab}
         tabs={[
           { id: "overview", label: "Vault & Card", icon: "🏛️", testId: "tab-vault" },
-          { id: "pos", label: "POS Terminal Simulator", icon: "💳", testId: "tab-pos" },
           { id: "vouchers", label: "Voucher Store", icon: "🎁", testId: "tab-vouchers" },
           { id: "cashout", label: "1-Click Bank / UPI", icon: "🏦", testId: "tab-cashout" },
           { id: "activity", label: `Ledger (${ledger.length})`, icon: "📜", testId: "tab-activity" },
@@ -194,9 +135,7 @@ export function RobinhoodDashboard() {
                   owner: m.owner,
                   safe: m.safe,
                   yieldMax,
-                  principalMax,
                   payFromYield: m.payFromYield,
-                  payFromPrincipal: m.payFromPrincipal,
                   steps: m.steps,
                   busy: m.busy,
                   error: m.error,
@@ -204,40 +143,15 @@ export function RobinhoodDashboard() {
                   clearMessages: m.clearMessages,
                   gasWarning: m.gasWarning,
                   explorer,
+                  onSwitchNetwork: setNetwork,
                 }}
               />
             </div>
             <div className="lg:col-span-6">
-              {posCard ? (
-                <PosSimulator
-                  card={posCard}
-                  isCardFrozen={!!active?.isBlocked}
-                  spendableUsd={allowanceUsd}
-                  onSpendCard={previewSpend}
-                  live
-                />
-              ) : (
-                <div data-testid="pos-locked" className="h-full rounded-2xl glass-card p-5">
-                  <h3 className="text-base font-bold text-fg">POS Merchant Terminal</h3>
-                  <p className="mt-2 text-sm text-muted">
-                    Link your card and fund it with earned yield first. Then you can test a swipe at Uber, Starbucks or Amazon against the money on your card.
-                  </p>
-                </div>
-              )}
+              <OrventCardSoon />
             </div>
           </div>
           <ActivityFeed transactions={ledger.slice(0, 5)} live />
-        </div>
-      )}
-
-      {tab === "pos" && (
-        <div className="space-y-6">
-          {posCard ? (
-            <PosSimulator card={posCard} isCardFrozen={!!active?.isBlocked} spendableUsd={allowanceUsd} onSpendCard={previewSpend} live />
-          ) : (
-            <div className="rounded-2xl glass-card p-5 text-sm text-muted">Get your virtual card on the Vault &amp; Card tab to test spending here.</div>
-          )}
-          <ActivityFeed transactions={ledger.filter((t) => t.type === "card_spend")} live />
         </div>
       )}
 

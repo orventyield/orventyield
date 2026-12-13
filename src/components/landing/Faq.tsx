@@ -5,32 +5,9 @@ import { useId, useState } from "react";
 import { Plus } from "../ui/Icons";
 import { Reveal, SplitWords } from "../ui/motion";
 
-const FAQ = [
-  {
-    q: "Is OrventYield custodial?",
-    a: "No. Your assets live in your own Safe smart account and you sign every transaction from your own wallet. We hold no keys and no funds.",
-  },
-  {
-    q: "Is this affiliated with Safe, Aave or Immersve?",
-    a: "No. OrventYield is independent. It uses the audited Safe smart account and Aave v3 contracts as they are, and deploys no contracts of its own. None of them has endorsed it.",
-  },
-  {
-    q: "Do I need KYC?",
-    a: "OrventYield never sees your ID documents. Activating the card needs one free wallet signature, no phone number and no SMS. The card issuer runs the identity check for the card, and voucher or cashout providers can have their own requirements.",
-  },
-  {
-    q: "What are the risks?",
-    a: "Yield is variable and not guaranteed, and a bug or exploit in Safe, Aave or the USDC stablecoin could cause loss of funds. Nothing here is financial advice.",
-  },
-  {
-    q: "Which chains and assets?",
-    a: "Starting on Arbitrum One with USDC, supplied to Aave v3. More assets and chains may follow.",
-  },
-  {
-    q: "When can I use it?",
-    a: "OrventYield is in testing on Arbitrum One. Try the Playground now; the live account opens as the card and spending rails go through production approval.",
-  },
-];
+import { FAQ_ANSWERS as A } from "./faqAnswers";
+
+const FAQ = [A.spendNow, A.custodial, A.principal, A.chains, A.affiliated, A.kyc, A.risks, A.when];
 
 export function FaqList({ items }: { items: { q: string; a: string }[] }) {
   const [open, setOpen] = useState<number | null>(0);
@@ -59,9 +36,11 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
                       </motion.span>
                     </button>
                   </h3>
+                  {/* Closed answers stay in the HTML (hidden), so readers, crawlers and link previews always get the full text. */}
                   <AnimatePresence initial={false}>
                     {isOpen && (
                       <motion.div
+                        key="open"
                         id={`${uid}-${i}`}
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: "auto", opacity: 1 }}
@@ -72,6 +51,11 @@ export function FaqList({ items }: { items: { q: string; a: string }[] }) {
                       </motion.div>
                     )}
                   </AnimatePresence>
+                  {!isOpen && (
+                    <div id={`${uid}-${i}`} hidden>
+                      <p className="px-5 pb-5 text-muted sm:px-6">{f.a}</p>
+                    </div>
+                  )}
                 </div>
               );
             })}

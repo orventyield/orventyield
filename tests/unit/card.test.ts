@@ -61,16 +61,16 @@ describe("formatPan", () => {
 });
 
 describe("voucher codes and hashes", () => {
-  it("matches the documented format, e.g. AMZN-YLD-8942-X7F1", () => {
-    const code = generateVoucherCode("amazon", "tx-1");
-    expect(code).toMatch(/^AMZN-YLD-\d{4}-[A-Z2-9]{4}$/);
-    expect(generateVoucherCode("uber", "x")).toMatch(/^UBER-YLD-/);
-    expect(generateVoucherCode("swiggy", "x")).toMatch(/^SWGY-YLD-/);
-    expect(generateVoucherCode("zomato", "x")).toMatch(/^ZMTO-YLD-/);
+  it("matches the documented format, e.g. SHOP-YLD-8942-X7F1", () => {
+    const code = generateVoucherCode("shopping", "tx-1");
+    expect(code).toMatch(/^SHOP-YLD-\d{4}-[A-Z2-9]{4}$/);
+    expect(generateVoucherCode("rides", "x")).toMatch(/^RIDE-YLD-/);
+    expect(generateVoucherCode("food", "x")).toMatch(/^FOOD-YLD-/);
+    expect(generateVoucherCode("dining", "x")).toMatch(/^DINE-YLD-/);
   });
   it("is unique per seed and stable for the same seed", () => {
-    expect(generateVoucherCode("amazon", "a")).toBe(generateVoucherCode("amazon", "a"));
-    const codes = new Set(Array.from({ length: 200 }, (_, i) => generateVoucherCode("amazon", `s${i}`)));
+    expect(generateVoucherCode("shopping", "a")).toBe(generateVoucherCode("shopping", "a"));
+    const codes = new Set(Array.from({ length: 200 }, (_, i) => generateVoucherCode("shopping", `s${i}`)));
     expect(codes.size).toBe(200);
   });
   it("simulated tx hash is 32 bytes and shortens for display", () => {

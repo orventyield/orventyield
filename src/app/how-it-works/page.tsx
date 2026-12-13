@@ -12,17 +12,17 @@ const IDEA = [
   {
     icon: <Layers />,
     title: "1. Principal stays yours",
-    body: "You deposit USDC into a smart-contract Safe that only you control. It is supplied to Aave v3, where it earns yield while it sits there.",
+    body: "You deposit into a smart-contract Safe that only you control: USDC goes to Aave v3 on Arbitrum One, or USDG to the Steakhouse USDG vault on Morpho on Robinhood Chain. It earns yield while it sits there, and you can withdraw it to your own wallet any time.",
   },
   {
     icon: <CardIcon />,
     title: "2. Spend only the yield",
-    body: "Vouchers, cashout and the virtual card are paid from earned yield only. Your spend allowance is your aUSDC balance minus your principal.",
+    body: "Card top-ups, vouchers and cashout are paid from earned yield only. Your spend allowance is your vault balance minus your principal. Principal never goes to a card or a spending provider.",
   },
   {
     icon: <Repeat />,
     title: "3. Yield refills it",
-    body: "Aave keeps paying yield every second, so your spendable amount grows back on its own. Your principal is never the thing being spent.",
+    body: "Aave and Morpho keep paying yield, so your spendable amount grows back on its own. Your principal is never the thing being spent.",
   },
 ];
 
@@ -44,38 +44,41 @@ const STEPS = [
   {
     icon: <Bolt />,
     title: "Deposit and earn",
-    you: "Enter a USDC amount. Approve exactly that amount, then deposit.",
-    chain: "Your USDC is supplied to the Aave v3 Pool on behalf of your Safe. The APY is read from Aave.",
+    you: "Pick Arbitrum One (USDC) or Robinhood Chain (USDG), enter an amount, approve exactly that amount, then deposit.",
+    chain: "Arbitrum One: your USDC is supplied to the Aave v3 Pool for your Safe. Robinhood Chain: your USDG goes into the Steakhouse USDG vault on Morpho. The APY is read from the protocol.",
     see: "Principal, live APY, and a ticking counter of yield accrued.",
   },
   {
     icon: <CardIcon />,
     title: "Spend",
-    you: "Withdraw yield to spend it, buy a voucher, cash out to a bank or UPI, or use the virtual card.",
-    chain: "Your Safe withdraws only the yield from Aave. The contract refuses to give back more than the balance.",
+    you: "Top up a crypto card you already have (RedotPay, Avici, SolCard or another), buy a voucher, or cash out to a bank or UPI.",
+    chain: "Your Safe withdraws only the yield and sends exactly that amount. The app refuses anything above your earned yield.",
     see: "Spendable yield, principal unchanged, and a transaction link for every step.",
   },
   {
     icon: <Repeat />,
     title: "Yield refills",
     you: "Nothing. Come back whenever you want to spend again.",
-    chain: "Aave keeps accruing yield on your principal every second.",
+    chain: "Aave or the Morpho vault keeps accruing yield on your principal.",
     see: "Your spendable yield ticking up again.",
   },
 ];
 
 const HOLDS = [
   ["You", "Your wallet keys and the decision to sign every transaction."],
-  ["Your Safe", "Your principal and your Aave position, controlled by you."],
-  ["Aave v3", "The rules: yield rates, prices and withdrawals. Set by the Aave protocol, not by us."],
+  ["Your Safe", "Your principal and your Aave or Morpho position, controlled by you."],
+  ["Aave v3 / Morpho", "The rules: yield rates and withdrawals. Set by the protocols and the vault curator, not by us."],
+  ["Your card provider", "Your card, its KYC, fees and country limits. RedotPay, Avici, SolCard and others are independent of OrventYield."],
   ["OrventYield", "Nothing of yours. We are only the interface: no funds, no keys. A small server only brokers voucher and bank-cashout orders, so provider keys never reach your browser."],
 ];
 
 const CONTRACTS = [
-  ["Safe v1.4.1", "Your own smart-contract wallet that holds your funds."],
-  ["Aave Pool", "Where your USDC is supplied to earn yield."],
-  ["aUSDC", "A receipt token whose balance grows as yield accrues."],
-  ["USDC", "The stablecoin you deposit and earn on."],
+  ["Safe v1.4.1", "Your own smart-contract wallet that holds your funds. Same address on both chains."],
+  ["Aave Pool (Arbitrum One)", "Where your USDC is supplied to earn yield."],
+  ["aUSDC (Arbitrum One)", "A receipt token whose balance grows as yield accrues."],
+  ["USDC (Arbitrum One)", "The stablecoin you deposit and earn on."],
+  ["Steakhouse USDG vault (Robinhood Chain)", "A Morpho vault where your USDG earns yield."],
+  ["USDG (Robinhood Chain)", "Paxos's dollar stablecoin you deposit and earn on."],
 ];
 
 export default function HowItWorksPage() {
@@ -83,7 +86,7 @@ export default function HowItWorksPage() {
     <PageShell
       eyebrow="How it works"
       title="From wallet to spending, step by step."
-      intro="OrventYield is an interface on top of Safe and Aave. Here is exactly what happens at every step, what you sign, and who holds what."
+      intro="OrventYield is an interface on top of Safe, Aave (Arbitrum One) and Morpho (Robinhood Chain). Here is exactly what happens at every step, what you sign, and who holds what."
       next={{ href: "/calculator", label: "Calculator" }}
     >
       <Block title="The big idea" lead="Three things happen in a loop. That is the whole product.">
@@ -145,7 +148,7 @@ export default function HowItWorksPage() {
         </div>
       </Block>
 
-      <Block title="Under the hood" lead="The existing Safe and Aave contracts the app talks to. We deploy none of our own.">
+      <Block title="Under the hood" lead="The existing Safe, Aave and Morpho contracts the app talks to. We deploy none of our own. Addresses are on the Docs page.">
         <ul className="grid gap-3 sm:grid-cols-2">
           {CONTRACTS.map(([n, d]) => (
             <li key={n} className="glass flex items-start gap-3 rounded-2xl p-4">

@@ -8,7 +8,7 @@ const OLD = [
   "Rebuy later at a worse price",
 ];
 const NEW = [
-  "Your principal stays locked and earning on Aave",
+  "Your principal stays in Aave or Morpho, earning",
   "Spend only the yield, never a sale",
   "Yield keeps refilling what you can spend",
   "Your keys, your Safe, always",

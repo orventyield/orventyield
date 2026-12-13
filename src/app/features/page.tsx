@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import { BentoGrid } from "@/components/landing/Bento";
+import { CardSplitBody } from "@/components/landing/CardSplit";
+import { RoadmapBody } from "@/components/landing/Roadmap";
 import { Block, PageShell } from "@/components/pages/PageShell";
 import { Bank, Bolt, CardIcon, Check, Gift, Layers } from "@/components/ui/Icons";
 import { Reveal } from "@/components/ui/motion";
 
 export const metadata: Metadata = {
   title: "Features · OrventYield",
-  description: "Everything in the first version: onboarding, yield vault, virtual card and spend center.",
+  description: "Everything in the first version: onboarding, yield on Aave or Morpho, card top-ups from yield, and the spend center.",
 };
 
 const FEATURES = [
@@ -24,9 +26,10 @@ const FEATURES = [
   {
     icon: <Bolt />,
     title: "Yield vault & live yield",
-    what: "Deposit USDC and watch your yield accrue in real time, with the numbers read straight from the contracts.",
+    what: "Deposit and watch your yield accrue in real time, with the numbers read straight from the contracts.",
     points: [
-      "USDC supplied to Aave v3 from your own Safe",
+      "Arbitrum One: USDC supplied to Aave v3 from your own Safe",
+      "Robinhood Chain: USDG in the Steakhouse USDG vault on Morpho",
       "Exact-amount approvals, never unlimited",
       "Live APY from the contracts",
       "Ticking counter of accrued yield",
@@ -34,23 +37,23 @@ const FEATURES = [
   },
   {
     icon: <Check />,
-    title: "Principal lock & spendable yield",
-    what: "See exactly what you can spend, and know your principal is not part of it.",
+    title: "Spendable yield, principal kept",
+    what: "See exactly what you can spend. Your principal stays in Aave (or the Morpho vault), and only the yield is spendable.",
     points: [
-      "Spendable = aUSDC balance − principal, read on-chain",
-      "Only earned yield can be withdrawn through the spend flow",
-      "Your principal can always be withdrawn by you alone",
+      "Spendable = vault balance − principal, read on-chain",
+      "Card top-ups, vouchers and cashout are capped at earned yield",
+      "Principal can only go back to your own wallet, through Withdraw",
     ],
   },
   {
     icon: <CardIcon />,
-    title: "Virtual card dashboard",
-    what: "A 3D card plus the stats that matter, with simple controls.",
+    title: "Top up your crypto card (live now)",
+    what: "Send earned yield to a crypto card you already have: RedotPay, Avici, SolCard or any other card with a supported deposit address.",
     points: [
-      "Principal locked, spendable yield, live APY",
-      "One free wallet signature, then the card issuer's identity check",
-      "Card numbers revealed with a one-time link, hidden after 30 seconds",
-      "Spend allowance equals your live yield",
+      "Only USDC on Arbitrum One and USDG on Robinhood Chain: a wrong network can lose funds",
+      "Address checks, a network confirmation and a $1.00 test before anything larger",
+      "Every top-up is capped at your earned yield, never principal",
+      "Our own OrventYield Card is coming soon",
     ],
   },
   {
@@ -58,7 +61,7 @@ const FEATURES = [
     title: "Spend center",
     what: "Turn yield into real-world value without selling your principal.",
     points: [
-      "Gift vouchers (Swiggy, Zomato, Amazon, Uber, Netflix) via Bitrefill",
+      "Gift vouchers (Amazon, Flipkart, Swiggy, Zomato, Uber) via Bitrefill",
       "Bank / UPI cashout via a non-custodial off-ramp widget",
       "Everything is paid from earned yield, never from principal",
     ],
@@ -70,7 +73,7 @@ const NOT_V1 = [
   "Any backend, database or user accounts",
   "Custody of funds, or KYC collected by us",
   "A native mobile app",
-  "Chains beyond Arbitrum One",
+  "Chains beyond Arbitrum One and Robinhood Chain",
 ];
 
 export default function FeaturesPage() {
@@ -81,6 +84,10 @@ export default function FeaturesPage() {
       intro="Five things, done well. Try the live demos first, then read what each one actually does."
       next={{ href: "/security", label: "Security" }}
     >
+      <Block title="Spend with a card" lead="Spend today with your card, or ours when it launches.">
+        <CardSplitBody />
+      </Block>
+
       <Block title="Try it" lead="These demos run right in your browser. Numbers shown are examples.">
         <BentoGrid />
       </Block>
@@ -110,6 +117,10 @@ export default function FeaturesPage() {
             </Reveal>
           ))}
         </div>
+      </Block>
+
+      <Block title="Roadmap">
+        <RoadmapBody />
       </Block>
 
       <Block title="Not in version 1" lead="Saying no keeps the product small, safe and shippable.">
