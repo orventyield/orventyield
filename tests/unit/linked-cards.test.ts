@@ -107,6 +107,7 @@ describe("validateCardAddress: only a plausible, safe deposit address is accepte
     }
     expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.usdc);
     expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.aavePool);
+    expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.aUsdc);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.usdg);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.steakhouseUsdgVault);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.morphoBlue);

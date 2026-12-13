@@ -12,6 +12,7 @@ export const NAV_LINKS = [
   { href: "/calculator", label: "Calculator" },
   { href: "/features", label: "Features" },
   { href: "/security", label: "Security" },
+  { href: "/contracts", label: "Contracts" },
   { href: "/faq", label: "FAQ" },
 ];
 
@@ -52,7 +53,7 @@ export function Nav() {
           </span>
         </Link>
 
-        <ul className="hidden items-center gap-1 md:flex">
+        <ul className="hidden items-center gap-1 lg:flex">
           {NAV_LINKS.map((l) => (
             <li key={l.href}>
               <Link
@@ -87,7 +88,7 @@ export function Nav() {
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
-            className="grid h-11 w-11 place-items-center rounded-full glass text-xl md:hidden"
+            className="grid h-11 w-11 place-items-center rounded-full glass text-xl lg:hidden"
             aria-label={open ? "Close menu" : "Open menu"}
             aria-expanded={open}
           >
@@ -103,7 +104,7 @@ export function Nav() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -12, scale: 0.98 }}
             transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-            className="glass mx-auto mt-2 max-w-7xl rounded-3xl p-3 md:hidden"
+            className="glass mx-auto mt-2 max-w-7xl rounded-3xl p-3 lg:hidden"
           >
             <ul className="flex flex-col">
               {NAV_LINKS.map((l, i) => (

@@ -114,7 +114,7 @@ export const TEST_SEND = 1_000_000n;
 export function protocolAddresses(network: CardNetwork): Address[] {
   const safe = [ARBITRUM.safeProxyFactory, ARBITRUM.safeL2Singleton, ARBITRUM.safeFallbackHandler, ARBITRUM.safeMultiSendCallOnly];
   return network === "arbitrum"
-    ? [ARBITRUM.usdc, ARBITRUM.aavePool, ...safe]
+    ? [ARBITRUM.usdc, ARBITRUM.aavePool, ARBITRUM.aUsdc, ...safe]
     : [ROBINHOOD.usdg, ROBINHOOD.steakhouseUsdgVault, ROBINHOOD.morphoBlue, ROBINHOOD.safeProxyFactory, ROBINHOOD.safeL2Singleton, ROBINHOOD.safeFallbackHandler, ROBINHOOD.safeMultiSendCallOnly];
 }
 

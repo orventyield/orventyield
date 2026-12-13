@@ -38,7 +38,7 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     if (snapshot) await rpc("evm_revert", [snapshot]);
   });
 
-  test("provider link, address checks, $1 test, verify, add from yield and from principal, survives a reload", async ({ page }) => {
+  test("provider list, address checks, network confirmation, $1 test, verify, add from yield only, survives a reload", async ({ page }) => {
     test.setTimeout(240_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -125,7 +125,7 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     // Add money from YIELD: over the yield is refused, a small amount goes through
     await page.getByTestId("card-add-open").click();
     await expect(page.getByTestId("network-badge")).toHaveText("Arbitrum One · USDC");
-    await expect(page.getByTestId("preset-100")).toBeDisabled(); // far more than ~$2 of yield
+    await expect(page.getByTestId("preset-50")).toBeDisabled(); // far more than the ~$2 of yield
     await page.getByTestId("amount-input").fill("50");
     await expect(page.getByTestId("amount-over")).toBeVisible();
     await expect(page.getByTestId("amount-confirm")).toBeDisabled();

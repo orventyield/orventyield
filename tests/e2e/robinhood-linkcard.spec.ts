@@ -58,7 +58,7 @@ test.describe("link your card (Robinhood Chain, SolCard)", () => {
     if (snapshot) await rpc("evm_revert", [snapshot]);
   });
 
-  test("SolCard link, USDG-only address checks, $1 test, verify, add from yield and principal", async ({ page }) => {
+  test("SolCard link, USDG-only address checks, $1 test, verify, add from yield only", async ({ page }) => {
     test.setTimeout(300_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));

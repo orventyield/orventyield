@@ -17,4 +17,11 @@ export const ARBITRUM = {
   safeMultiSendCallOnly: "0x9641d764fc13c8B624c04430C7356C1C7C8102e2",
   // Aave v3
   aavePool: "0x794a61358D6845594F94dc1DB02A252b5b4814aD",
+  /**
+   * Aave v3 aUSDC ("aArbUSDCn"), the receipt token for native USDC. The app reads it live from Pool.getReserveData(usdc); it is
+   * pinned here only so it can be listed publicly and refused as a card address. Checked 2026-12-13 on Arbitrum One:
+   * getReserveData(usdc).aTokenAddress == this, symbol() == "aArbUSDCn", UNDERLYING_ASSET_ADDRESS() == usdc.
+   * NOT a call target: assertArbitrumTarget does not include it.
+   */
+  aUsdc: "0x724dc807b04555b71ed48a6896b6F41593b8C637",
 } as const satisfies Record<string, Address>;

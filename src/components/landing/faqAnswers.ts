@@ -9,8 +9,8 @@ export const FAQ_ANSWERS = {
     a: "No. Your assets live in your own Safe smart account and you sign every transaction from your own wallet. We hold no keys and no funds.",
   },
   principal: {
-    q: "Is my principal locked?",
-    a: "No, and we don't claim it is. Your principal stays in Aave (or the Morpho vault on Robinhood Chain), and you can withdraw it to your own wallet at any time. What the app enforces is that only the yield is spendable: card top-ups, vouchers and cashout are capped at earned yield, and principal can never be sent to a card or a spending provider.",
+    q: "Can I take my principal out?",
+    a: "Yes, any time. Your principal stays in Aave (or the Morpho vault on Robinhood Chain), and you can withdraw it to your own wallet at any time. What the app enforces is that only the yield is spendable: card top-ups, vouchers and cashout are capped at earned yield, and principal can never be sent to a card or a spending provider.",
   },
   chains: {
     q: "Which chains and assets?",
