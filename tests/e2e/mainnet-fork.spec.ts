@@ -132,7 +132,7 @@ test.describe("mainnet: Safe + Aave on the fork", () => {
     expect(errors).toEqual([]);
   });
 
-  test("yield accrues, only yield can be withdrawn, principal stays locked, and a rejected signature is handled", async ({ page }) => {
+  test("yield accrues, only yield can be withdrawn, principal stays in Aave, and a rejected signature is handled", async ({ page }) => {
     await installForkWallet(page);
     await page.goto("/dashboard");
     await page.getByTestId("connect-wallet").click();

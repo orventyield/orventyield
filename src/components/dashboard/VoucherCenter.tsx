@@ -18,12 +18,12 @@ interface VoucherProduct {
   badge?: string;
 }
 
-// Same four brands as the live store on Mainnet.
+// Playground only: generic categories, no real brands. The live store on Mainnet shows the real Bitrefill catalogue.
 const CATALOG: VoucherProduct[] = [
-  { id: "amazon", brand: "Amazon", category: "Shopping", denominations: [10, 25, 50, 100], icon: "📦", badge: "Most Popular" },
-  { id: "uber", brand: "Uber", category: "Ride & Food", denominations: [15, 25, 50], icon: "🚗" },
-  { id: "swiggy", brand: "Swiggy", category: "Food Delivery", denominations: [10, 20, 35], icon: "🍔", badge: "Instant Delivery" },
-  { id: "zomato", brand: "Zomato", category: "Food Delivery", denominations: [10, 20, 35], icon: "🍽️" },
+  { id: "shopping", brand: "Shopping gift card", category: "Shopping", denominations: [10, 25, 50, 100], icon: "📦", badge: "Most Popular" },
+  { id: "rides", brand: "Ride credit", category: "Rides", denominations: [15, 25, 50], icon: "🚗" },
+  { id: "food", brand: "Food delivery", category: "Food Delivery", denominations: [10, 20, 35], icon: "🍔", badge: "Instant Delivery" },
+  { id: "dining", brand: "Dining", category: "Restaurants", denominations: [10, 20, 35], icon: "🍽️" },
 ];
 
 export function VoucherCenter({ accruedYieldUsd, onRedeemVoucher }: VoucherCenterProps) {

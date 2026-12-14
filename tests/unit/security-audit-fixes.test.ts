@@ -22,6 +22,10 @@ describe("assertArbitrumTarget: security allowlist enforcement", () => {
     expect(() => assertArbitrumTarget(SAFE, SAFE)).not.toThrow();
   });
 
+  it("aUSDC is listed publicly but is never a call target", () => {
+    expect(() => assertArbitrumTarget(ARBITRUM.aUsdc, SAFE)).toThrow("Blocked");
+  });
+
   it("strictly blocks unapproved third-party contracts", () => {
     expect(() => assertArbitrumTarget("0x9999999999999999999999999999999999999999", SAFE)).toThrow(
       "Blocked: that contract is not one OrventYield may call.",

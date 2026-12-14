@@ -7,7 +7,6 @@ import { installForkWallet } from "./helpers";
  */
 const FORK = "http://127.0.0.1:8545";
 const VAULT = "0xBeEff033F34C046626B8D0A041844C5d1A5409dd";
-const SHOTS = "/private/tmp/claude-501/-Users-prasad-Projects-OrventYield/64a7d83f-a959-4386-8f50-42a52e0fb0eb/scratchpad/mobile";
 const VIEWPORTS = [
   { name: "360", width: 360, height: 640 },
   { name: "375", width: 375, height: 667 },
@@ -54,8 +53,7 @@ test.describe("Robinhood Chain on phones", () => {
       expect(box.right).toBeLessThanOrEqual(box.vw);
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
 
-      // Its menu opens fully on screen, with 44px+ rows
-      await page.getByTestId("network-switcher").click();
+      // Both network options sit fully on screen, each a 44px+ touch target
       for (const id of ["network-option-arbitrum", "network-option-robinhood"]) {
         const b = await page.getByTestId(id).evaluate((el) => { const r = el.getBoundingClientRect(); return { l: r.left, r: r.right, h: r.height, vw: window.innerWidth }; });
         expect(b.l).toBeGreaterThanOrEqual(0);
@@ -63,7 +61,7 @@ test.describe("Robinhood Chain on phones", () => {
         expect(b.h).toBeGreaterThanOrEqual(44);
       }
       await page.getByTestId("network-option-robinhood").click();
-      await expect(page.getByTestId("vault-overview")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId("wallet-usdg")).toBeVisible({ timeout: 60_000 }); // only the Robinhood view has it
 
       // Vault tab: APY, values and address wrap inside the screen, nothing truncated sideways
       for (const id of ["apy-value", "yield-value", "principal-value", "safe-address"]) {
@@ -72,19 +70,15 @@ test.describe("Robinhood Chain on phones", () => {
         expect(box.right, id).toBeLessThanOrEqual(box.vw);
       }
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
-      await page.screenshot({ path: `${SHOTS}/vault-${vp.name}.png`, fullPage: true });
+      await page.screenshot({ path: test.info().outputPath(`vault-${vp.name}.png`), fullPage: true });
 
-      // Spending tabs: the banner text wraps and the 44px+ switch button is fully visible
-      await page.getByTestId("tab-vouchers").click();
-      await expect(page.getByTestId("spending-rails-banner")).toBeVisible();
-      const clipped = await page.getByTestId("spending-rails-banner").evaluate((el) => el.scrollWidth > el.clientWidth + 1);
-      expect(clipped).toBe(false);
-      box = await insideViewport(page, "switch-to-arbitrum");
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(box.vw);
-      expect((await page.getByTestId("switch-to-arbitrum").boundingBox())!.height).toBeGreaterThanOrEqual(44);
-      expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
-      await page.screenshot({ path: `${SHOTS}/spending-${vp.name}.png`, fullPage: true });
+      // Spending tabs open on Robinhood Chain too and keep the page inside the screen
+      for (const t of ["tab-vouchers", "tab-cashout"]) {
+        await page.getByTestId(t).click();
+        await expect(page.getByTestId(t)).toHaveAttribute("aria-pressed", "true");
+        expect(await noSideScroll(page), t).toBeLessThanOrEqual(0);
+      }
+      await page.screenshot({ path: test.info().outputPath(`spending-${vp.name}.png`), fullPage: true });
 
       // Deposit dialog is a bottom sheet that fits
       await page.getByTestId("tab-vault").click();
@@ -93,7 +87,7 @@ test.describe("Robinhood Chain on phones", () => {
       expect(dlg.x).toBeGreaterThanOrEqual(0);
       expect(dlg.x + dlg.width).toBeLessThanOrEqual(vp.width + 1);
       expect(await noSideScroll(page)).toBeLessThanOrEqual(0);
-      await page.screenshot({ path: `${SHOTS}/deposit-${vp.name}.png` });
+      await page.screenshot({ path: test.info().outputPath(`deposit-${vp.name}.png`) });
       expect(errors).toEqual([]);
     });
   }

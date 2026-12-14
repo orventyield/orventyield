@@ -38,7 +38,7 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     if (snapshot) await rpc("evm_revert", [snapshot]);
   });
 
-  test("provider link, address checks, $1 test, verify, add from yield and from principal, survives a reload", async ({ page }) => {
+  test("provider list, address checks, network confirmation, $1 test, verify, add from yield only, survives a reload", async ({ page }) => {
     test.setTimeout(240_000);
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
@@ -58,19 +58,24 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     await rpc("evm_mine");
     const safe = ((await page.getByTestId("safe-address").textContent()) ?? "").trim();
 
-    // The panel names the chain and token, and the provider link is a plain, safe external link
+    // The panel names the chain and token; the provider list shows which network each card takes
     const panel = page.getByTestId("linked-card-panel");
     await expect(panel).toBeVisible();
     await expect(page.getByTestId("card-network-badge")).toHaveText("Arbitrum One · USDC");
+    await expect(page.getByTestId("card-caution")).toContainText("not affiliated");
+    await expect(page.getByTestId("card-add-open")).toHaveCount(0); // nothing to add to yet
+    await page.getByTestId("link-card-open").click();
+    for (const id of ["redotpay", "avici", "other"]) await expect(page.getByTestId(`card-provider-${id}`)).toBeEnabled();
+    await expect(page.getByTestId("card-provider-solcard")).toBeDisabled(); // SolCard takes USDG on Robinhood Chain only
+    await expect(page.getByTestId("card-provider-solcard")).toContainText("Robinhood Chain · USDG");
+    await page.getByTestId("card-provider-redotpay").click();
+    await expect(page.getByTestId("card-link-rail")).toContainText("USDC on Arbitrum One");
     const link = page.getByTestId("card-provider-link");
     await expect(link).toHaveAttribute("href", "https://www.redotpay.com");
     await expect(link).toHaveAttribute("target", "_blank");
     expect(await link.getAttribute("rel")).toContain("noopener");
-    await expect(page.getByTestId("card-caution")).toContainText("not affiliated");
-    await expect(page.getByTestId("card-add-open")).toHaveCount(0); // nothing to add to yet
 
     // Address checks: every bad input is refused with a reason, and the button stays disabled
-    await page.getByTestId("link-card-open").click();
     const input = page.getByTestId("card-address-input");
     const bad: [string, RegExp][] = [
       ["TJRabPrwbZy45sbavfcjinPJC18kjpRTv8", /EVM address/],
@@ -86,9 +91,10 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
       await expect(page.getByTestId("card-address-error"), value).toContainText(why);
       await expect(page.getByTestId("card-link-confirm")).toBeDisabled();
     }
-    // A good address still needs the explicit "I copied this from the app" confirmation
+    // A good address still needs the explicit "right network" confirmation
     await input.fill(CARD);
     await expect(page.getByTestId("card-address-ok")).toBeVisible();
+    await expect(page.getByTestId("card-address-ok")).toContainText("Check this is the right network");
     await expect(page.getByTestId("card-link-confirm")).toBeDisabled();
     await page.getByTestId("card-address-ack").check();
     await page.getByTestId("card-link-confirm").click();
@@ -100,7 +106,8 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     // (the dashboard re-reads the position every 30s, so wait until it has seen the 30 days of yield)
     await expect.poll(async () => Number(((await page.getByTestId("card-yield-max").textContent()) ?? "0").replace(/[^0-9.]/g, "")), { timeout: 90_000 }).toBeGreaterThan(1.6);
     await page.getByTestId("card-test-open").click();
-    await expect(page.getByTestId("card-source-yield")).toBeChecked();
+    await expect(page.getByTestId("card-yield-only")).toBeVisible();
+    await expect(page.getByTestId("card-source-principal")).toHaveCount(0); // there is no principal option at all
     await expect(page.getByTestId("card-destination")).toContainText("Arbitrum One · USDC");
     await page.getByTestId("card-test-send").dblclick();
     await expect(page.getByTestId("card-test-sent")).toBeVisible({ timeout: 120_000 });
@@ -118,7 +125,7 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     // Add money from YIELD: over the yield is refused, a small amount goes through
     await page.getByTestId("card-add-open").click();
     await expect(page.getByTestId("network-badge")).toHaveText("Arbitrum One · USDC");
-    await expect(page.getByTestId("preset-100")).toBeDisabled(); // far more than ~$2 of yield
+    await expect(page.getByTestId("preset-50")).toBeDisabled(); // far more than the ~$2 of yield
     await page.getByTestId("amount-input").fill("50");
     await expect(page.getByTestId("amount-over")).toBeVisible();
     await expect(page.getByTestId("amount-confirm")).toBeDisabled();
@@ -129,17 +136,14 @@ test.describe("link your card (Arbitrum One, RedotPay)", () => {
     await page.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("principal-value")).toHaveText("$1,000.00");
 
-    // Add money from PRINCIPAL (explicit choice): exactly $10 leaves the position
+    // Principal can never go to a card: no source choice exists, and the cap is earned yield
     await page.getByTestId("card-add-open").click();
-    await page.getByTestId("card-source-principal").check();
-    await expect(page.getByTestId("tx-preview")).toContainText("deposited principal");
-    await page.getByTestId("preset-10").click();
-    await page.getByTestId("amount-confirm").click();
-    await expect(page.getByTestId("tx-success")).toBeVisible({ timeout: 120_000 });
-    expect(await got()).toBe(11_500_000n);
-    expect(await usdcOf(safe)).toBe(0n);
-    await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByTestId("principal-value")).toHaveText("$990.00", { timeout: 30_000 });
+    await expect(page.getByTestId("card-source-principal")).toHaveCount(0);
+    await expect(page.getByTestId("card-yield-only")).toContainText("earned yield only");
+    await expect(page.getByTestId("preset-10")).toBeDisabled(); // ~$1 of yield left; $10 would need principal
+    await page.keyboard.press("Escape");
+    expect(await got()).toBe(1_500_000n);
+    await expect(page.getByTestId("principal-value")).toHaveText("$1,000.00");
 
     // Remembered after a reload (this browser only), and removable
     await page.reload();

@@ -182,7 +182,7 @@ function NetworkSwitcher() {
             aria-checked={active}
             data-testid={`network-option-${n.id}`}
             onClick={() => handleSwitch(n.id)}
-            className={`group relative z-10 flex min-h-10 sm:min-h-11 items-center gap-1.5 rounded-full px-3 sm:px-4 text-xs transition-all select-none sm:gap-2 ${
+            className={`group relative z-10 flex min-h-11 items-center gap-1.5 rounded-full px-3 sm:px-4 text-xs transition-all select-none sm:gap-2 ${
               active ? "text-fg font-bold" : "text-muted hover:text-fg hover:bg-white/[0.04]"
             }`}
           >
@@ -312,9 +312,16 @@ export function DashboardHeader({ onResetDemo }: { onResetDemo?: () => void }) {
           </div>
         )}
 
+        {/* Before a wallet connects the page is just the connect gate, so the switcher waits. Below lg it gets its own row,
+            so a phone never scrolls sideways (logo + account fit on row one, the toggle and the switcher wrap underneath). */}
+        {mode === "mainnet" && isConnected && (
+          <div className="order-4 flex w-full justify-center lg:order-none lg:w-auto">
+            <NetworkSwitcher />
+          </div>
+        )}
+
         <div className="flex items-center gap-2 sm:gap-3">
           <ForkWalletBadge />
-          {mode === "mainnet" && <NetworkSwitcher />}
           {mode === "playground" && !isConnected && (
             <span data-testid="demo-badge" className="hidden items-center gap-1.5 rounded-lg border border-amber/30 bg-amber/10 px-2.5 py-1.5 text-xs font-semibold text-amber md:flex">
               <span aria-hidden="true">🧪</span> Demo Mode

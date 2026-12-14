@@ -66,7 +66,7 @@ export function VaultOverview({ principalUsd, apyPercent, accruedYieldUsd, spend
           <div className="mb-1 flex items-baseline gap-2">
             <span data-testid="principal-value" className="text-3xl font-extrabold tracking-tight text-fg tabular">${usd(principalUsd)}</span>
           </div>
-          <div className="mb-4 font-mono text-xs text-muted">Locked in your playground vault · USDC</div>
+          <div className="mb-4 font-mono text-xs text-muted">In your playground vault · USDC</div>
           <div className="flex items-center gap-2">
             <button data-testid="open-deposit" onClick={() => open("deposit")} className="min-h-11 flex-1 rounded-xl bg-cyan py-2 text-center text-xs font-semibold text-bg shadow-sm shadow-cyan/30 transition-all hover:brightness-110">
               + Deposit USDC
@@ -146,7 +146,7 @@ export function VaultOverview({ principalUsd, apyPercent, accruedYieldUsd, spend
             <div className="h-full w-full bg-emerald transition-all duration-500" />
           </div>
           <div className="flex justify-between font-mono text-[11px] text-muted/70">
-            <span>Principal locked</span>
+            <span>Principal stays in the vault</span>
             <span>Yield spendable</span>
             <span>Withdraw any time</span>
           </div>

@@ -19,12 +19,12 @@ const STEPS: { icon: ReactElement; title: string; body: string }[] = [
   {
     icon: <Bolt />,
     title: "Deposit and earn",
-    body: "Deposit USDC into Aave v3 from your Safe. Watch the yield tick up live, straight from the contracts.",
+    body: "USDC into Aave v3 on Arbitrum One, or USDG into the Steakhouse USDG vault on Morpho on Robinhood Chain. Watch the yield tick up live, straight from the contracts.",
   },
   {
     icon: <CardIcon />,
     title: "Spend only the yield",
-    body: "Buy vouchers, cash out to UPI or use the virtual card. Only earned yield can leave; your principal stays locked.",
+    body: "Top up the crypto card you already have, buy vouchers or cash out to UPI. Only the yield is spendable; your principal stays in the vault, and only you can withdraw it to your own wallet.",
   },
 ];
 
@@ -43,7 +43,7 @@ export function HowItWorks() {
           </h2>
           <Reveal delay={0.2}>
             <p className="mt-5 max-w-sm text-muted">
-              No custody and no waiting for approval. Your money moves on-chain between you and Aave. Only the card needs identity checks, done by the card issuer.
+              No custody and no waiting for approval. Your money moves on-chain between you and Aave or Morpho. Only your card provider runs identity checks, for its own card.
             </p>
           </Reveal>
         </div>

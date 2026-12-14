@@ -74,17 +74,18 @@ export function formatPan(pan: string, reveal: boolean): string {
   return groups.map((g, i) => (reveal || i === groups.length - 1 ? g : "••••")).join(" ");
 }
 
+/** Playground-only voucher categories. Generic on purpose: no real brand names in simulated purchases. */
 export const VOUCHER_BRANDS = {
-  amazon: "AMZN",
-  uber: "UBER",
-  swiggy: "SWGY",
-  zomato: "ZMTO",
+  shopping: "SHOP",
+  rides: "RIDE",
+  food: "FOOD",
+  dining: "DINE",
 } as const;
 export type VoucherBrandId = keyof typeof VOUCHER_BRANDS;
 
 const ALNUM = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-/** e.g. AMZN-YLD-8942-X7F1. Demo only: not redeemable anywhere. */
+/** e.g. SHOP-YLD-8942-X7F1. Demo only: not redeemable anywhere. */
 export function generateVoucherCode(brand: VoucherBrandId, seed: string): string {
   const b = hashBytes(`voucher:${brand}:${seed}`);
   const digits = [0, 1, 2, 3].map((i) => String((b[i] ?? 0) % 10)).join("");

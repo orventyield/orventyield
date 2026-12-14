@@ -71,7 +71,7 @@ export type MorphoRequestCheck = { ok: true } | { ok: false; reason: string };
 export function checkMorphoRequest(source: "yield" | "principal", amount: bigint, p: Position): MorphoRequestCheck {
   if (amount <= 0n) return { ok: false, reason: "Enter an amount greater than zero." };
   if (amount > morphoLimits(p)[source]) {
-    return { ok: false, reason: source === "yield" ? "That is more than the yield you have earned. Your principal stays locked." : "That is more than your deposited principal." };
+    return { ok: false, reason: source === "yield" ? "That is more than the yield you have earned. Only the yield is spendable; your principal stays in the vault." : "That is more than your deposited principal." };
   }
   return { ok: true };
 }

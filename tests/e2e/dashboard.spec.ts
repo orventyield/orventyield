@@ -30,6 +30,22 @@ async function withdraw(page: Page, amount: string) {
   await page.getByTestId("withdraw-confirm").click();
 }
 
+test.describe("first visit to /dashboard", () => {
+  test("opens on live mode: Connect wallet first, the playground is the second option", async ({ page }) => {
+    const res = await page.goto("/dashboard");
+    expect(res?.status()).toBe(200);
+    await expect(page.getByTestId("mainnet-gate")).toBeVisible();
+    await expect(page.getByTestId("playground-dashboard")).toHaveCount(0);
+    const buttons = page.getByTestId("mainnet-gate").getByRole("button");
+    await expect(buttons.nth(0)).toHaveText("Connect wallet");
+    await expect(buttons.nth(1)).toHaveText("Try the playground");
+    await page.getByTestId("gate-playground").click();
+    await expect(page.getByTestId("playground-dashboard")).toBeVisible();
+    await page.reload(); // the visitor's own choice is remembered
+    await expect(page.getByTestId("playground-dashboard")).toBeVisible();
+  });
+});
+
 test.describe("playground dashboard", () => {
   let errors: string[] = [];
 
@@ -37,6 +53,8 @@ test.describe("playground dashboard", () => {
     errors = [];
     page.on("console", (m) => m.type() === "error" && errors.push(`console: ${m.text()}`));
     page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+    // The playground is opt-in: pick it the way a visitor does (remembered per browser).
+    await page.addInitScript(() => window.localStorage.setItem("oy.mode", "playground"));
     const res = await page.goto("/dashboard");
     expect(res?.status()).toBe(200);
     await expect(page.getByTestId("playground-dashboard")).toBeVisible();
@@ -46,7 +64,7 @@ test.describe("playground dashboard", () => {
     expect(errors, "no console errors or page errors").toEqual([]);
   });
 
-  test("starts in Playground with no mode toggle while disconnected, and no warning banners", async ({ page }) => {
+  test("the playground shows no mode toggle while disconnected, and no warning banners", async ({ page }) => {
     await expect(page.getByTestId("mode-toggle")).toHaveCount(0); // the choice lives in one place, not three
     await expect(page.getByTestId("playground-dashboard")).toBeVisible();
     await expect(page.getByTestId("sandbox-banner")).toHaveCount(0);
@@ -87,7 +105,7 @@ test.describe("playground dashboard", () => {
   });
 
   test("POS: a swipe is paid from earned yield only; principal never moves", async ({ page }) => {
-    await page.getByTestId("preset-starbucks").click();
+    await page.getByTestId("preset-coffee").click();
     const principal = await text(page, "principal-value");
     const yieldBefore = await money(page, "yield-value");
 
@@ -105,7 +123,7 @@ test.describe("playground dashboard", () => {
   });
 
   test("POS: a swipe larger than the earned yield is declined, never borrowed", async ({ page }) => {
-    await page.getByTestId("preset-apple").click(); // $149 against about $12 of yield on $5,000
+    await page.getByTestId("preset-electronics").click(); // $149 against about $12 of yield on $5,000
     const principal = await text(page, "principal-value");
     await page.getByTestId("pos-pay").click();
     await expect(page.getByTestId("pos-terminal")).toHaveText("DECLINED: EXCEEDS EARNED YIELD");
@@ -154,12 +172,12 @@ test.describe("playground dashboard", () => {
     await openTab(page, /Voucher Store/);
     await expect(page.getByTestId("fund-yield")).toContainText("Earned Yield");
     await expect(page.getByTestId("fund-credit")).toHaveCount(0);
-    for (const brand of ["Amazon", "Uber", "Swiggy", "Zomato"]) await expect(page.getByRole("button", { name: new RegExp(brand) }).first()).toBeVisible();
+    for (const brand of ["Shopping gift card", "Ride credit", "Food delivery", "Dining"]) await expect(page.getByRole("button", { name: new RegExp(brand) }).first()).toBeVisible();
 
     await page.getByRole("button", { name: "$10 USD" }).click();
-    await page.getByTestId("voucher-redeem").click(); // Amazon $10 from about $12 of yield
+    await page.getByTestId("voucher-redeem").click(); // Shopping gift card $10 from about $12 of yield
     const code = await text(page, "voucher-code");
-    expect(code).toMatch(/^AMZN-YLD-\d{4}-[A-Z2-9]{4}$/);
+    expect(code).toMatch(/^SHOP-YLD-\d{4}-[A-Z2-9]{4}$/);
     await expect(page.getByText("Not redeemable").first()).toBeVisible();
 
     await page.getByTestId("voucher-redeem").click(); // not enough yield left for a second one

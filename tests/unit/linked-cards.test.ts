@@ -2,7 +2,7 @@ import { getAddress } from "viem";
 import { describe, expect, it } from "vitest";
 import { ARBITRUM, ARBITRUM_CHAIN_ID } from "../../src/lib/contracts/arbitrum";
 import { ROBINHOOD, ROBINHOOD_CHAIN_ID } from "../../src/lib/contracts/robinhood";
-import { CARD_PROVIDERS, TEST_SEND, checkCardSend, linkCard, markTestSent, markVerified, parseLinkedCards, protocolAddresses, providerById, providerFor, storageKey, unlinkCard, validateCardAddress, type LinkedCard } from "../../src/lib/linkedCards/cards";
+import { CARD_PROVIDERS, OVER_YIELD, RAILS, TEST_SEND, cardKey, checkCardSend, linkCard, markTestSent, markVerified, parseLinkedCards, protocolAddresses, providerById, providersFor, storageKey, supports, unlinkCard, validateCardAddress, type LinkedCard } from "../../src/lib/linkedCards/cards";
 
 const CARD = "0x00000000000000000000000000000000c0ffee01";
 const CARD_CS = getAddress(CARD);
@@ -10,33 +10,58 @@ const SAFE = "0x1111111111111111111111111111111111111111";
 const OWNER = "0x2222222222222222222222222222222222222222";
 const ctx = (network: "arbitrum" | "robinhood" = "arbitrum") => ({ network, own: [SAFE, OWNER] as const });
 
-describe("provider config", () => {
-  it("one provider per chain, with the chain id and token of that chain's engine", () => {
-    expect(providerFor("arbitrum")).toMatchObject({ id: "redotpay", chainId: ARBITRUM_CHAIN_ID, token: "USDC", chainName: "Arbitrum One" });
-    expect(providerFor("robinhood")).toMatchObject({ id: "solcard", chainId: ROBINHOOD_CHAIN_ID, token: "USDG", chainName: "Robinhood Chain" });
-    expect(CARD_PROVIDERS).toHaveLength(2);
+describe("rails and providers", () => {
+  it("only two chain/token rails exist: USDC on Arbitrum One and USDG on Robinhood Chain", () => {
+    expect(Object.keys(RAILS).sort()).toEqual(["arbitrum", "robinhood"]);
+    expect(RAILS.arbitrum).toEqual({ network: "arbitrum", chainId: ARBITRUM_CHAIN_ID, chainName: "Arbitrum One", token: "USDC" });
+    expect(RAILS.robinhood).toEqual({ network: "robinhood", chainId: ROBINHOOD_CHAIN_ID, chainName: "Robinhood Chain", token: "USDG" });
+  });
+  it("RedotPay, Avici, SolCard and Other card, each listed with the networks it accepts", () => {
+    expect(CARD_PROVIDERS.map((p) => [p.id, [...p.networks]])).toEqual([
+      ["redotpay", ["arbitrum"]],
+      ["avici", ["arbitrum"]],
+      ["solcard", ["robinhood"]],
+      ["other", ["arbitrum", "robinhood"]],
+    ]);
+    expect(providersFor("arbitrum").map((p) => p.id)).toEqual(["redotpay", "avici", "other"]);
+    expect(providersFor("robinhood").map((p) => p.id)).toEqual(["solcard", "other"]);
+  });
+  it("every provider accepts at least one supported rail and nothing else", () => {
+    for (const p of CARD_PROVIDERS) {
+      expect(p.networks.length).toBeGreaterThan(0);
+      for (const n of p.networks) expect(Object.keys(RAILS)).toContain(n);
+    }
   });
   it("links go to the provider's own https site: no referral, affiliate or tracking parameters, no credentials", () => {
     for (const p of CARD_PROVIDERS) {
-      const u = new URL(p.siteUrl);
+      if (p.id === "other") {
+        expect(p.siteUrl).toBeNull();
+        continue;
+      }
+      const u = new URL(p.siteUrl!);
       expect(u.protocol).toBe("https:");
       expect(u.search).toBe("");
       expect(u.hash).toBe("");
       expect(u.username + u.password).toBe("");
-      expect(["www.redotpay.com", "www.solcard.cc"]).toContain(u.host);
+      expect(["www.redotpay.com", "avici.money", "www.solcard.cc"]).toContain(u.host);
     }
   });
-  it("every provider explains the steps and warns that it is a third party", () => {
+  it("every provider explains the steps for each of its rails and warns that it is a third party", () => {
     for (const p of CARD_PROVIDERS) {
-      expect(p.steps.length).toBeGreaterThanOrEqual(4);
-      expect(p.steps.join(" ")).toContain(p.token);
-      expect(p.steps.join(" ")).toContain(p.chainName.split(" ")[0]);
+      for (const n of p.networks) {
+        const steps = p.steps(RAILS[n]).join(" ");
+        expect(p.steps(RAILS[n]).length).toBeGreaterThanOrEqual(4);
+        expect(steps).toContain(RAILS[n].token);
+        expect(steps).toContain(RAILS[n].chainName);
+      }
       expect(p.caution).toContain("not affiliated");
+      expect(p.caution).toContain("KYC");
     }
   });
   it("lookup by id", () => {
-    expect(providerById("redotpay")?.network).toBe("arbitrum");
+    expect(providerById("avici")?.networks).toEqual(["arbitrum"]);
     expect(providerById("nope")).toBeUndefined();
+    expect(supports(providerById("solcard")!, "arbitrum")).toBe(false);
   });
 });
 
@@ -82,6 +107,7 @@ describe("validateCardAddress: only a plausible, safe deposit address is accepte
     }
     expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.usdc);
     expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.aavePool);
+    expect(protocolAddresses("arbitrum")).toContain(ARBITRUM.aUsdc);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.usdg);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.steakhouseUsdgVault);
     expect(protocolAddresses("robinhood")).toContain(ROBINHOOD.morphoBlue);
@@ -92,55 +118,73 @@ describe("validateCardAddress: only a plausible, safe deposit address is accepte
 });
 
 describe("state machine: linked -> test sent -> verified", () => {
-  const redot = providerFor("arbitrum");
-  const solcard = providerFor("robinhood");
+  const redot = providerById("redotpay")!;
+  const solcard = providerById("solcard")!;
+  const other = providerById("other")!;
   it("a new link starts at 'linked'; relinking a provider replaces it and resets to 'linked'", () => {
-    let list = linkCard([], redot, CARD_CS, 1);
+    let list = linkCard([], redot, "arbitrum", CARD_CS, 1);
     expect(list).toEqual([{ provider: "redotpay", network: "arbitrum", token: "USDC", address: CARD_CS, status: "linked", linkedAt: 1 }]);
-    list = markVerified(markTestSent(list, "redotpay"), "redotpay");
+    list = markVerified(markTestSent(list, "redotpay:arbitrum"), "redotpay:arbitrum");
     expect(list[0]!.status).toBe("verified");
-    const other = getAddress("0x00000000000000000000000000000000c0ffee02");
-    list = linkCard(list, redot, other, 2);
+    const next = getAddress("0x00000000000000000000000000000000c0ffee02");
+    list = linkCard(list, redot, "arbitrum", next, 2);
     expect(list).toHaveLength(1);
-    expect(list[0]).toMatchObject({ address: other, status: "linked" }); // a new address must be tested again
+    expect(list[0]).toMatchObject({ address: next, status: "linked" }); // a new address must be tested again
+  });
+  it("a provider can never be linked on a network it does not accept", () => {
+    expect(linkCard([], solcard, "arbitrum", CARD_CS, 1)).toEqual([]);
+    expect(linkCard([], redot, "robinhood", CARD_CS, 1)).toEqual([]);
+    expect(linkCard([], providerById("avici")!, "robinhood", CARD_CS, 1)).toEqual([]);
+  });
+  it("the token always comes from the network, never from the caller", () => {
+    expect(linkCard([], other, "robinhood", CARD_CS, 1)[0]).toMatchObject({ network: "robinhood", token: "USDG" });
+    expect(linkCard([], other, "arbitrum", CARD_CS, 1)[0]).toMatchObject({ network: "arbitrum", token: "USDC" });
   });
   it("cannot be verified without a test, and a verified card is not downgraded by a repeated test mark", () => {
-    const list = linkCard([], redot, CARD_CS, 1);
-    expect(markVerified(list, "redotpay")[0]!.status).toBe("linked");
-    const verified = markVerified(markTestSent(list, "redotpay"), "redotpay");
-    expect(markTestSent(verified, "redotpay")[0]!.status).toBe("verified");
+    const list = linkCard([], redot, "arbitrum", CARD_CS, 1);
+    expect(markVerified(list, "redotpay:arbitrum")[0]!.status).toBe("linked");
+    const verified = markVerified(markTestSent(list, "redotpay:arbitrum"), "redotpay:arbitrum");
+    expect(markTestSent(verified, "redotpay:arbitrum")[0]!.status).toBe("verified");
   });
-  it("providers are independent, and unlink removes only that one", () => {
-    let list = linkCard(linkCard([], redot, CARD_CS, 1), solcard, getAddress("0x00000000000000000000000000000000c0ffee03"), 1);
-    expect(list).toHaveLength(2);
-    list = markTestSent(list, "solcard");
-    expect(list.find((c) => c.provider === "redotpay")!.status).toBe("linked");
-    expect(unlinkCard(list, "redotpay").map((c) => c.provider)).toEqual(["solcard"]);
+  it("cards are independent per provider and per network (Other card can be linked once on each chain)", () => {
+    let list = linkCard(linkCard([], redot, "arbitrum", CARD_CS, 1), solcard, "robinhood", getAddress("0x00000000000000000000000000000000c0ffee03"), 1);
+    list = linkCard(list, other, "arbitrum", getAddress("0x00000000000000000000000000000000c0ffee04"), 1);
+    list = linkCard(list, other, "robinhood", getAddress("0x00000000000000000000000000000000c0ffee05"), 1);
+    expect(list.map(cardKey)).toEqual(["redotpay:arbitrum", "solcard:robinhood", "other:arbitrum", "other:robinhood"]);
+    list = markTestSent(list, "other:robinhood");
+    expect(list.find((c) => cardKey(c) === "other:arbitrum")!.status).toBe("linked");
+    expect(unlinkCard(list, "redotpay:arbitrum").map(cardKey)).toEqual(["solcard:robinhood", "other:arbitrum", "other:robinhood"]);
   });
 });
 
-describe("checkCardSend: what each step allows", () => {
+describe("checkCardSend: what each step allows, and only ever from earned yield", () => {
   const card = (status: LinkedCard["status"]) => ({ status, token: "USDC" as const });
   const big = 10n ** 12n;
-  it("test send is exactly $1.00, only before verification, and needs that much in the source", () => {
-    expect(checkCardSend(card("linked"), "test", "yield", TEST_SEND, big)).toEqual({ ok: true });
-    expect(checkCardSend(card("test-sent"), "test", "principal", TEST_SEND, big)).toEqual({ ok: true }); // can be resent
-    expect(checkCardSend(card("linked"), "test", "yield", TEST_SEND + 1n, big).ok).toBe(false);
-    expect(checkCardSend(card("linked"), "test", "yield", TEST_SEND - 1n, big).ok).toBe(false);
-    expect(checkCardSend(card("linked"), "test", "yield", TEST_SEND, TEST_SEND - 1n).ok).toBe(false);
-    expect(checkCardSend(card("verified"), "test", "yield", TEST_SEND, big).ok).toBe(false);
+  it("test send is exactly $1.00, only before verification, and needs that much earned yield", () => {
+    expect(checkCardSend(card("linked"), "test", TEST_SEND, big)).toEqual({ ok: true });
+    expect(checkCardSend(card("test-sent"), "test", TEST_SEND, big)).toEqual({ ok: true }); // can be resent
+    expect(checkCardSend(card("linked"), "test", TEST_SEND + 1n, big).ok).toBe(false);
+    expect(checkCardSend(card("linked"), "test", TEST_SEND - 1n, big).ok).toBe(false);
+    expect(checkCardSend(card("linked"), "test", TEST_SEND, TEST_SEND - 1n).ok).toBe(false);
+    expect(checkCardSend(card("linked"), "test", TEST_SEND, 0n).ok).toBe(false); // no yield yet: no fallback to principal
+    expect(checkCardSend(card("verified"), "test", TEST_SEND, big).ok).toBe(false);
   });
   it("adding money needs a verified card", () => {
-    for (const s of ["linked", "test-sent"] as const) expect(checkCardSend(card(s), "add", "yield", 5_000_000n, big)).toEqual({ ok: false, reason: "Send the $1 test and confirm it arrived before adding more." });
-    expect(checkCardSend(card("verified"), "add", "yield", 5_000_000n, big)).toEqual({ ok: true });
+    for (const s of ["linked", "test-sent"] as const) expect(checkCardSend(card(s), "add", 5_000_000n, big)).toEqual({ ok: false, reason: "Send the $1 test and confirm it arrived before adding more." });
+    expect(checkCardSend(card("verified"), "add", 5_000_000n, big)).toEqual({ ok: true });
   });
-  it("zero and negative are refused; the limit is exact (boundary and one base unit over)", () => {
-    expect(checkCardSend(card("verified"), "add", "yield", 0n, big).ok).toBe(false);
-    expect(checkCardSend(card("verified"), "add", "yield", -1n, big).ok).toBe(false);
-    expect(checkCardSend(card("verified"), "add", "yield", 12_345_678n, 12_345_678n).ok).toBe(true);
-    expect(checkCardSend(card("verified"), "add", "yield", 12_345_679n, 12_345_678n)).toEqual({ ok: false, reason: "That is more than the yield you have earned. Your principal stays locked." });
-    expect(checkCardSend(card("verified"), "add", "principal", 1_000_000_001n, 1_000_000_000n)).toEqual({ ok: false, reason: "That is more than your deposited principal." });
-    expect(checkCardSend(card("verified"), "add", "principal", 1n, 1n).ok).toBe(true); // dust
+  it("zero and negative are refused; the yield limit is exact (boundary, dust and one base unit over)", () => {
+    expect(checkCardSend(card("verified"), "add", 0n, big).ok).toBe(false);
+    expect(checkCardSend(card("verified"), "add", -1n, big).ok).toBe(false);
+    expect(checkCardSend(card("verified"), "add", 12_345_678n, 12_345_678n).ok).toBe(true);
+    expect(checkCardSend(card("verified"), "add", 12_345_679n, 12_345_678n)).toEqual({ ok: false, reason: OVER_YIELD });
+    expect(checkCardSend(card("verified"), "add", 1n, 1n).ok).toBe(true); // dust
+    expect(checkCardSend(card("verified"), "add", 1n, 0n)).toEqual({ ok: false, reason: OVER_YIELD });
+  });
+  it("max values: a huge amount over a huge yield is still refused exactly at the boundary", () => {
+    const max = 2n ** 255n;
+    expect(checkCardSend(card("verified"), "add", max, max).ok).toBe(true);
+    expect(checkCardSend(card("verified"), "add", max + 1n, max).ok).toBe(false);
   });
 });
 
@@ -157,6 +201,9 @@ describe("parseLinkedCards: nothing read back from storage is trusted", () => {
     const bad = [
       { ...good, provider: "evilpay" },
       { ...good, network: "robinhood" },
+      { ...good, network: "ethereum" },
+      { ...good, provider: "solcard" },
+      { ...good, provider: "avici", network: "robinhood", token: "USDG" },
       { ...good, token: "USDG" },
       { ...good, status: "approved" },
       { ...good, address: "0x1234" },
@@ -166,9 +213,16 @@ describe("parseLinkedCards: nothing read back from storage is trusted", () => {
     ];
     expect(parseLinkedCards(JSON.stringify(bad), own)).toEqual([]);
   });
-  it("keeps one card per provider and ignores the rest", () => {
+  it("keeps one card per provider per network and ignores the rest", () => {
     const second = { ...good, address: "0x00000000000000000000000000000000c0ffee09" };
     expect(parseLinkedCards(JSON.stringify([good, second]), own)).toHaveLength(1);
+    const o1 = { ...good, provider: "other" };
+    const o2 = { ...good, provider: "other", network: "robinhood", token: "USDG" };
+    expect(parseLinkedCards(JSON.stringify([good, o1, o2]), own).map(cardKey)).toEqual(["redotpay:arbitrum", "other:arbitrum", "other:robinhood"]);
+  });
+  it("records saved by the previous version (RedotPay / SolCard) still load", () => {
+    const old = [good, { provider: "solcard", network: "robinhood", token: "USDG", address: "0x00000000000000000000000000000000c0ffee07", status: "linked", linkedAt: 1 }];
+    expect(parseLinkedCards(JSON.stringify(old), own)).toHaveLength(2);
   });
   it("storage is keyed per wallet, case-insensitively, so one wallet never sees another's cards", () => {
     expect(storageKey("0xABCDEF0000000000000000000000000000000001")).toBe(storageKey("0xabcdef0000000000000000000000000000000001"));
@@ -181,7 +235,7 @@ import { readFileSync } from "node:fs";
 describe("source guards for the card-link feature", () => {
   const read = (f: string) => readFileSync(f, "utf8");
   const PANEL = "src/components/dashboard/cards/LinkedCardPanel.tsx";
-  const FILES = [PANEL, "src/components/dashboard/cards/SourceSelector.tsx", "src/features/card/useLinkedCards.ts", "src/lib/linkedCards/cards.ts"];
+  const FILES = [PANEL, "src/features/card/useLinkedCards.ts", "src/lib/linkedCards/cards.ts"];
   it("no raw 40-hex address literal anywhere in the feature: addresses only come from the verified constants or the user's input", () => {
     // The only literals allowed are the two burn addresses the validator rejects.
     const burn = ["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead"];
@@ -189,27 +243,30 @@ describe("source guards for the card-link feature", () => {
   });
   it("the only external link is the provider's configured site, opened with noopener noreferrer", () => {
     const src = read(PANEL);
-    expect([...src.matchAll(/href=\{([^}]+)\}/g)].map((m) => m[1])).toEqual(["provider.siteUrl"]);
+    expect([...src.matchAll(/href=\{([^}]+)\}/g)].map((m) => m[1])).toEqual(["linkable.siteUrl"]);
     expect(src).toContain('rel="noopener noreferrer"');
     expect(src).toContain('target="_blank"');
     expect(src).not.toMatch(/https?:\/\//); // no URL literal in the component at all
   });
   it("no HTML injection and no direct chain access from the UI: React text only, wagmi/viem calls stay in hooks", () => {
-    for (const f of [PANEL, "src/components/dashboard/cards/SourceSelector.tsx"]) {
+    for (const f of [PANEL]) {
       const src = read(f);
       expect(src, f).not.toMatch(/dangerouslySetInnerHTML|innerHTML|eval\(/);
       expect(src, f).not.toMatch(/from "wagmi"|from "viem\/actions"|useWriteContract|sendTransaction/);
     }
     expect(read("src/features/card/useLinkedCards.ts")).not.toMatch(/from "wagmi"/);
   });
-  it("sending re-validates the stored address and the step before any money moves, and defaults the source to yield", () => {
+  it("sending re-validates the stored address and the step before any money moves, and only ever pays from yield", () => {
     const src = read(PANEL);
     const send = src.slice(src.indexOf("const send = async"));
     expect(send.indexOf("validateCardAddress")).toBeGreaterThan(-1);
     expect(send.indexOf("checkCardSend")).toBeGreaterThan(send.indexOf("validateCardAddress"));
     expect(send.indexOf("f.payFromYield")).toBeGreaterThan(send.indexOf("checkCardSend"));
-    expect(src).toContain('setSource("yield")');
-    expect(src).not.toContain('setSource("principal")');
+  });
+  it("no principal path to a card exists anywhere: not in the panel, the rules or the account hooks", () => {
+    for (const f of [...FILES, "src/features/account/useSafeAccount.ts", "src/features/account/useMorphoAccount.ts", "src/components/dashboard/MainnetDashboard.tsx", "src/components/dashboard/robinhood/RobinhoodDashboard.tsx"]) {
+      expect(read(f), f).not.toMatch(/payFromPrincipal|principalMax|CardSource|setSource/);
+    }
   });
   it("guide steps and description are tucked behind a collapsible '?' button", () => {
     const src = read(PANEL);

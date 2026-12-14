@@ -48,9 +48,11 @@ async function open(page: Page) {
   return errors;
 }
 async function switchToRobinhood(page: Page) {
-  await page.getByTestId("network-switcher").click();
+  // The switcher is a segmented control: both networks are always on screen. wallet-usdg exists only on the Robinhood view,
+  // so waiting for it (not the shared vault-overview) proves the switch happened.
   await page.getByTestId("network-option-robinhood").click();
-  await expect(page.getByTestId("vault-overview")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("network-option-robinhood")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("wallet-usdg")).toBeVisible({ timeout: 60_000 });
 }
 const num = async (page: Page, id: string) => Number(((await page.getByTestId(id).textContent()) ?? "").replace(/[^0-9.]/g, ""));
 
@@ -68,14 +70,15 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     if (snapshot) await rpc("evm_revert", [snapshot]);
   });
 
-  test("no ETH for gas: an upfront warning, and every action is disabled before the user clicks", async ({ page }) => {
+  test("no ETH for gas: an upfront warning before the user clicks, and nothing to withdraw yet", async ({ page }) => {
     await rpc("anvil_setBalance", [ACCOUNT, "0x0"]);
     await fundUsdg(ACCOUNT, 100_000_000n);
     const errors = await open(page);
     await switchToRobinhood(page);
     await expect(page.getByTestId("no-gas")).toContainText("Insufficient ETH for gas on Robinhood Chain");
-    await expect(page.getByTestId("open-deposit")).toBeDisabled();
-    await expect(page.getByTestId("wallet-usdg")).toHaveText("100.00");
+    await expect(page.getByTestId("open-yield")).toBeDisabled();
+    await expect(page.getByTestId("open-principal")).toBeDisabled();
+    await expect(page.getByTestId("wallet-usdg")).toHaveText("$100.00", { timeout: 30_000 });
     expect(errors).toEqual([]);
   });
 
@@ -90,11 +93,11 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
 
     // Switch network, with everything labelled USDG and the strategy named
     await switchToRobinhood(page);
-    await expect(page.getByTestId("usdg-badge")).toContainText("USDG");
+    await expect(page.getByTestId("vault-overview")).toContainText("USDG");
     await expect(page.getByTestId("apy-value")).toHaveText("+3.84% APY", { timeout: 30_000 });
     await expect(page.getByTestId("no-gas")).toHaveCount(0);
     await expect(page.getByTestId("safe-status")).toHaveText("Created on first deposit");
-    await expect(page.getByTestId("wallet-usdg")).toHaveText("5,000.12", { timeout: 30_000 });
+    await expect(page.getByTestId("wallet-usdg")).toHaveText("$5,000.12", { timeout: 30_000 });
 
     // Deposit: MAX is exactly the wallet balance, to the last base unit
     await page.getByTestId("open-deposit").click();
@@ -109,7 +112,7 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     await page.getByRole("button", { name: "Done" }).click();
     expect(await usdgOf(ACCOUNT)).toBe(0n); // everything went in, nothing stranded, no revert
     await expect(page.getByTestId("safe-status")).toHaveText("Active", { timeout: 30_000 });
-    await expect(page.getByTestId("principal-value")).toHaveText("5,000.12", { timeout: 30_000 });
+    await expect(page.getByTestId("principal-value")).toHaveText("$5,000.12", { timeout: 30_000 });
 
     // 30 days of yield
     await rpc("evm_increaseTime", [30 * 24 * 3600]);
@@ -126,7 +129,7 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     await page.getByRole("button", { name: "Done" }).click();
     const w1 = await usdgOf(ACCOUNT);
     expect(w1 - w0).toBe(BigInt(Math.round(Number(y) * 1e6)));
-    await expect(page.getByTestId("principal-value")).toHaveText("5,000.12"); // yield spend never touched principal
+    await expect(page.getByTestId("principal-value")).toHaveText("$5,000.12"); // yield spend never touched principal
 
     // Withdraw principal (MAX)
     await page.getByTestId("open-principal").click();
@@ -137,15 +140,16 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     await expect(page.getByTestId("tx-success")).toBeVisible({ timeout: 120_000 });
     await page.getByRole("button", { name: "Done" }).click();
     expect((await usdgOf(ACCOUNT)) - w1).toBe(dust);
-    await expect(page.getByTestId("principal-value")).toHaveText("0.00", { timeout: 30_000 });
+    await expect(page.getByTestId("principal-value")).toHaveText("$0.00", { timeout: 30_000 });
 
-    // Spending tabs: a clear, non-blocking note and a one-click way back to Arbitrum One
-    for (const t of ["tab-vouchers", "tab-card", "tab-cashout"]) {
+    // Spending tabs open on Robinhood Chain too (same layout as Arbitrum One), and one click goes back to Arbitrum One
+    for (const t of ["tab-vouchers", "tab-cashout", "tab-vault"]) {
       await page.getByTestId(t).click();
-      await expect(page.getByTestId("spending-rails-banner")).toContainText("Spending rails (Vouchers, Card, Bank) operate on Arbitrum One (USDC). Switch network to access spending.");
+      await expect(page.getByTestId(t)).toHaveAttribute("aria-pressed", "true");
     }
-    await page.getByTestId("switch-to-arbitrum").click();
-    await expect(page.getByTestId("network-switcher")).toContainText("Arbitrum One");
+    await page.getByTestId("network-option-arbitrum").click();
+    await expect(page.getByTestId("network-option-arbitrum")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("wallet-usdg")).toHaveCount(0, { timeout: 30_000 });
     expect(errors).toEqual([]);
   });
 
@@ -179,8 +183,11 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     expect(sent.length).toBeGreaterThan(0);
     const allowed = new Set([FACTORY.toLowerCase(), USDG.toLowerCase(), VAULT.toLowerCase(), safe.toLowerCase()]);
     for (const to of sent) expect(allowed.has(to)).toBe(true);
-    // The app now shows a quiet notice instead of failing, and recovers when the wallet comes back
+    // The app now shows a quiet notice instead of failing, and recovers when the wallet comes back. Wait for the released send
+    // to finish (the dialog cannot be dismissed while it is in flight), then close it.
+    await expect(page.getByTestId("tx-error")).toBeVisible({ timeout: 60_000 });
     await page.keyboard.press("Escape");
+    await expect(page.getByTestId("deposit-dialog")).toHaveCount(0);
     await expect(page.getByTestId("network-notice")).toContainText("Connected on", { timeout: 30_000 });
     await page.evaluate(() => (window as unknown as { __emitChain: (h: string) => void }).__emitChain("0x7a69"));
     await expect(page.getByTestId("network-notice")).toHaveCount(0, { timeout: 30_000 });
@@ -212,7 +219,7 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     await page.getByTestId("amount-confirm").click();
     await expect(page.getByTestId("tx-success")).toBeVisible({ timeout: 120_000 });
     await page.getByRole("button", { name: "Done" }).click();
-    await expect(page.getByTestId("principal-value")).toHaveText("100.00", { timeout: 30_000 });
+    await expect(page.getByTestId("principal-value")).toHaveText("$100.00", { timeout: 30_000 });
 
     // Robinhood screen: USDG only, never USDC
     let text = await page.locator("main").innerText();
@@ -220,18 +227,15 @@ test.describe("Robinhood Chain: Safe + Morpho Steakhouse USDG", () => {
     expect(text).not.toMatch(/USDC/);
 
     // Switch to Arbitrum One: the 100 USDG position is gone from view; no USDG or Morpho wording, and no "100.00" principal
-    await page.getByTestId("network-switcher").click();
     await page.getByTestId("network-option-arbitrum").click();
-    await expect(page.getByTestId("strategy-title")).toHaveCount(0);
-    await expect(page.getByTestId("usdg-badge")).toHaveCount(0);
+    await expect(page.getByTestId("wallet-usdg")).toHaveCount(0, { timeout: 30_000 });
     text = await page.locator("main").innerText();
     expect(text).not.toMatch(/USDG|Morpho|Steakhouse/);
-    if ((await page.getByTestId("principal-value").count()) > 0) expect(await page.getByTestId("principal-value").textContent()).not.toContain("100.00");
+    if ((await page.getByTestId("principal-value").count()) > 0) expect(await page.getByTestId("principal-value").textContent()).not.toContain("$100.00");
 
     // And back: the same position, labelled USDG again
-    await page.getByTestId("network-switcher").click();
-    await page.getByTestId("network-option-robinhood").click();
-    await expect(page.getByTestId("principal-value")).toHaveText("100.00", { timeout: 30_000 });
+    await switchToRobinhood(page);
+    await expect(page.getByTestId("principal-value")).toHaveText("$100.00", { timeout: 30_000 });
     text = await page.locator("main").innerText();
     expect(text).not.toMatch(/USDC/);
     expect(errors).toEqual([]);

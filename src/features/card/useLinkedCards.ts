@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Address } from "viem";
-import { linkCard, markTestSent, markVerified, parseLinkedCards, storageKey, unlinkCard, validateCardAddress, type CardNetwork, type CardProvider, type LinkedCard, type ProviderId } from "@/lib/linkedCards/cards";
+import { linkCard, markTestSent, markVerified, parseLinkedCards, storageKey, unlinkCard, validateCardAddress, type CardKey, type CardNetwork, type CardProvider, type LinkedCard } from "@/lib/linkedCards/cards";
 
 function read(owner: string): string | null {
   try {
@@ -48,9 +48,9 @@ export function useLinkedCards(owner: Address | undefined, network: CardNetwork,
 
   return {
     cards,
-    link: useCallback((provider: CardProvider, address: Address) => update((l) => linkCard(l, provider, address, Date.now())), [update]),
-    markTestSent: useCallback((id: ProviderId) => update((l) => markTestSent(l, id)), [update]),
-    markVerified: useCallback((id: ProviderId) => update((l) => markVerified(l, id)), [update]),
-    unlink: useCallback((id: ProviderId) => update((l) => unlinkCard(l, id)), [update]),
+    link: useCallback((provider: CardProvider, address: Address) => update((l) => linkCard(l, provider, network, address, Date.now())), [update, network]),
+    markTestSent: useCallback((key: CardKey) => update((l) => markTestSent(l, key)), [update]),
+    markVerified: useCallback((key: CardKey) => update((l) => markVerified(l, key)), [update]),
+    unlink: useCallback((key: CardKey) => update((l) => unlinkCard(l, key)), [update]),
   };
 }

@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 /**
- * Playground: a fully simulated account, no wallet needed (also the guest/demo experience).
- * Mainnet: the user's own Safe + Aave v3 account on Arbitrum One.
+ * Mainnet (the default): the user's own Safe, on Arbitrum One (Aave) or Robinhood Chain (Morpho). Disconnected visitors see
+ * "Connect wallet" first, so nobody lands on simulated numbers by accident.
+ * Playground: a fully simulated account, no wallet needed. Only shown when the visitor picks it.
  */
 export type AppMode = "playground" | "mainnet";
 /** Which yield engine the Mainnet dashboard shows: Aave on Arbitrum One, or Morpho on Robinhood Chain. */
@@ -45,14 +46,14 @@ function write(key: string, value: string | null) {
 }
 
 export function AppModeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<AppMode>("playground");
+  const [mode, setModeState] = useState<AppMode>("mainnet");
   const [network, setNetworkState] = useState<AppNetwork>("arbitrum");
   const [walletModalOpen, setWalletModalOpen] = useState(false);
   const [switchToMainnetOnConnect, setSwitch] = useState(false);
 
   // Restore after mount so server and client markup match.
   useEffect(() => {
-    if (read(MODE_KEY) === "mainnet") setModeState("mainnet");
+    if (read(MODE_KEY) === "playground") setModeState("playground");
     if (read(NETWORK_KEY) === "robinhood") setNetworkState("robinhood");
     write("oy.safe", null); // legacy key from the removed watch-a-Safe feature
   }, []);

@@ -17,8 +17,10 @@ const SOMEONE = getAddress("0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045");
 
 d("Arbitrum One mainnet (read-only)", () => {
   it("every contract we use has code", async () => {
-    for (const [name, addr] of Object.entries(ARBITRUM)) expect(await client.getCode({ address: addr }), name).toBeDefined();
-  });
+    // In parallel, with room for a slow public RPC: one sequential read per address went past the 5s default.
+    const codes = await Promise.all(Object.entries(ARBITRUM).map(async ([name, addr]) => [name, await client.getCode({ address: addr })] as const));
+    for (const [name, code] of codes) expect(code, name).toBeDefined();
+  }, 30_000);
   it("USDC is the 6-decimal Circle USDC", async () => {
     expect(await client.readContract({ address: ARBITRUM.usdc, abi: erc20Abi, functionName: "decimals" })).toBe(6);
     expect(await client.readContract({ address: ARBITRUM.usdc, abi: erc20Abi, functionName: "symbol" })).toBe("USDC");
@@ -30,6 +32,9 @@ d("Arbitrum One mainnet (read-only)", () => {
     expect(apy).toBeGreaterThanOrEqual(0);
     expect(apy).toBeLessThan(0.5); // under 50%
     expect(await client.readContract({ address: r.aToken, abi: erc20Abi, functionName: "symbol" })).toMatch(/aArbUSDCn|aUSDC/i);
+  });
+  it("the aUSDC address published on /contracts is the one Aave reports for USDC", async () => {
+    expect(getAddress((await readReserve(client)).aToken)).toBe(getAddress(ARBITRUM.aUsdc));
   });
   it("predicts a Safe address with no side effects, and it is not deployed for an unrelated wallet", async () => {
     const safe = predictSafeAddress(SOMEONE, await readCreationCode(client));

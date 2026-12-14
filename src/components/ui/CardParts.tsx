@@ -1,4 +1,4 @@
-/** Crisp, dependency-free card hardware drawn as SVG: EMV chip, contactless wave and the Mastercard mark. */
+/** Crisp, dependency-free card hardware drawn as SVG: EMV chip and contactless wave. No real card-network logos. */
 
 export function ChipEmblem({ className = "h-9 w-12" }: { className?: string }) {
   return (
@@ -25,17 +25,6 @@ export function ContactlessWave({ className = "h-6 w-6" }: { className?: string 
       <path d="M8 6.5a8 8 0 0 1 0 11" />
       <path d="M12 4a12 12 0 0 1 0 16" opacity="0.8" />
       <path d="M16 1.5a16 16 0 0 1 0 21" opacity="0.6" />
-    </svg>
-  );
-}
-
-/** Mastercard mark: two overlapping circles with the blended centre. */
-export function MastercardMark({ className = "h-8 w-12" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 48 30" className={className} role="img" aria-label="Mastercard">
-      <circle cx="17" cy="15" r="13" fill="#EB001B" />
-      <circle cx="31" cy="15" r="13" fill="#F79E1B" />
-      <path d="M24 4.3a13 13 0 0 1 0 21.4 13 13 0 0 1 0-21.4Z" fill="#FF5F00" />
     </svg>
   );
 }

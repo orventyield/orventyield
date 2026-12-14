@@ -21,10 +21,10 @@ interface MerchantPreset {
 }
 
 const PRESET_MERCHANTS: MerchantPreset[] = [
-  { name: "Starbucks Coffee", amount: 4.85, icon: "☕" },
-  { name: "Uber Ride", amount: 16.5, icon: "🚗" },
-  { name: "Netflix Subscription", amount: 19.99, icon: "🎬" },
-  { name: "Apple Store Gadget", amount: 149.0, icon: "🍎" },
+  { name: "Coffee shop", amount: 4.85, icon: "☕" },
+  { name: "Taxi ride", amount: 16.5, icon: "🚗" },
+  { name: "Streaming subscription", amount: 19.99, icon: "🎬" },
+  { name: "Electronics store", amount: 149.0, icon: "💻" },
 ];
 
 const LATENCY_BUDGET_MS = 300;
@@ -183,7 +183,7 @@ export function PosSimulator({
           <div className="bg-[#0b100d] border border-emerald/20 rounded-xl p-3 font-mono text-xs space-y-1.5">
             <div className="flex justify-between border-b border-emerald/20 pb-1 text-[11px] text-emerald/80">
               <span>ORVENT-POS</span>
-              <span>{card.network === "visa" ? "VISA" : "MASTERCARD"}</span>
+              <span>DEMO CARD</span>
             </div>
             <div className="text-center py-2">
               <div className="text-muted/80 text-[10px]">MERCHANT: {merchantName.toUpperCase()}</div>

@@ -7,10 +7,13 @@ import { Contactless, Logo } from "../ui/Icons";
 export function VirtualCard({
   frozen = false,
   interactive = true,
+  label = "Coming soon",
   className = "",
 }: {
   frozen?: boolean;
   interactive?: boolean;
+  /** Small caption on the card face. The OrventYield Card is not issued yet, so it never claims to be live. */
+  label?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -77,7 +80,7 @@ export function VirtualCard({
               <div className="mx-auto mt-[9px] h-px w-8 bg-black/25" />
               <div className="mx-auto mt-[6px] h-px w-8 bg-black/25" />
             </div>
-            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">Yield card · Demo</span>
+            <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-white/50">OrventYield Card · {label}</span>
           </div>
 
           <div>
@@ -86,7 +89,7 @@ export function VirtualCard({
             </p>
             <div className="mt-2 flex items-end justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-white/55">
               <span>Spend the yield</span>
-              <span>Principal locked</span>
+              <span>Keep the principal</span>
             </div>
           </div>
         </div>
