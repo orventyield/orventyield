@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SOURCE_TOKENS } from "../../src/features/deposit/lifiWidgetConfig";
 import { ARBITRUM } from "../../src/lib/contracts/arbitrum";
 import { BRIDGE_SOURCES, CONTRACT_REGISTRY, MULTICALL3, addressUrl } from "../../src/lib/contracts/registry";
-import { ROBINHOOD } from "../../src/lib/contracts/robinhood";
+import { ROBINHOOD, ROBINHOOD_EXPLORER } from "../../src/lib/contracts/robinhood";
 import { PROOF_RUN, proofDone, proofSafeUrl, proofTxUrl, type ProofRun } from "../../src/lib/proofRun";
 
 const arb = CONTRACT_REGISTRY.find((c) => c.chainId === 42161)!;
@@ -53,9 +53,16 @@ describe("mainnet proof run", () => {
     expect(proofSafeUrl("https://arbiscan.io", "0xnope")).toBeNull();
     expect(proofSafeUrl("https://arbiscan.io", null)).toBeNull();
   });
-  it("has the three client-requested steps on Arbitrum One, in order", () => {
-    expect(PROOF_RUN.chain).toBe("Arbitrum One");
-    expect(PROOF_RUN.explorer).toBe("https://arbiscan.io");
+  it("has the three client-requested steps on Robinhood Chain (the main chain), in order, linked to Blockscout", () => {
+    expect(PROOF_RUN.chain).toBe("Robinhood Chain");
+    expect(PROOF_RUN.explorer).toBe(ROBINHOOD_EXPLORER);
+    expect(PROOF_RUN.explorer).toBe("https://robinhoodchain.blockscout.com");
+    // USDG into the Steakhouse vault, never USDC/Aave (that was the old Arbitrum plan)
+    const text = PROOF_RUN.steps.map((s) => `${s.title} ${s.detail}`).join(" ");
+    expect(text).toMatch(/USDG/);
+    expect(text).toMatch(/Steakhouse USDG vault/);
+    expect(text).not.toMatch(/USDC|Aave|Arbitrum/);
+    expect(proofTxUrl(PROOF_RUN.explorer, H)).toBe(`https://robinhoodchain.blockscout.com/tx/${H}`);
     expect(PROOF_RUN.steps.map((s) => s.id)).toEqual(["create-safe", "deposit", "withdraw-yield"]);
   });
   it("whatever is filled in is well formed: nothing half-pasted can ship", () => {

@@ -1,18 +1,7 @@
-const ITEMS = [
-  "Aave v3",
-  "Safe",
-  "Arbitrum",
-  "USDC",
-  "MetaMask",
-  "Rainbow",
-  "Coinbase Wallet",
-  "WalletConnect",
-  "Bitrefill",
-  "UPI cashout",
-];
+import { MARQUEE_ITEMS } from "./marqueeItems";
 
 export function Marquee() {
-  const row = [...ITEMS, ...ITEMS];
+  const row = [...MARQUEE_ITEMS, ...MARQUEE_ITEMS];
   return (
     <section id="proof" aria-label="Designed to work with" className="relative border-y border-line bg-surface/40 py-6">
       <p className="mb-4 text-center text-[11px] font-medium uppercase tracking-[0.3em] text-muted">
@@ -23,7 +12,7 @@ export function Marquee() {
           {row.map((t, i) => (
             <li
               key={i}
-              aria-hidden={i >= ITEMS.length}
+              aria-hidden={i >= MARQUEE_ITEMS.length}
               className="flex items-center gap-12 whitespace-nowrap text-lg font-semibold text-white/55 sm:text-xl"
             >
               {t}

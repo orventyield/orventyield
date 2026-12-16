@@ -1,11 +1,12 @@
 /**
- * The public mainnet proof run on Arbitrum One: a real Safe, a real ~$30 USDC deposit into Aave, and a withdrawal of ONLY the
- * earned yield about a week later, all done through the app with a normal wallet.
+ * The public mainnet proof run on Robinhood Chain (chain id 4663), the main chain: a real Safe, a real ~$30 USDG deposit into the
+ * Steakhouse USDG vault (Morpho), and a withdrawal of ONLY the earned yield about a week later, all done through the app with a
+ * normal wallet. Links go to the Robinhood Chain Blockscout explorer.
  *
  * TO PUBLISH A STEP: paste its transaction hash into `txHash` (and the Safe address into `safe` after step 1), then rebuild.
  * Nothing is shown as done until a well-formed hash is here; a malformed value is treated as "pending", never as a link.
  */
-import { ARBISCAN } from "./contracts/registry";
+import { ROBINHOOD_EXPLORER } from "./contracts/robinhood";
 
 export type ProofStepId = "create-safe" | "deposit" | "withdraw-yield";
 
@@ -13,14 +14,14 @@ export interface ProofStep {
   id: ProofStepId;
   title: string;
   detail: string;
-  /** 0x + 64 hex characters, once the transaction is confirmed on Arbitrum One. */
+  /** 0x + 64 hex characters, once the transaction is confirmed on Robinhood Chain. */
   txHash: string | null;
-  /** Optional one-line result, e.g. "Deposited 30.00 USDC" or "Withdrew 0.04 USDC of yield; principal 30.00 USDC unchanged". */
+  /** Optional one-line result, e.g. "Deposited 30.00 USDG" or "Withdrew 0.04 USDG of yield; principal 30.00 USDG unchanged". */
   result?: string;
 }
 
 export interface ProofRun {
-  chain: "Arbitrum One";
+  chain: "Robinhood Chain";
   explorer: string;
   /** The Safe created in step 1 (checksummed), once known. */
   safe: string | null;
@@ -28,26 +29,26 @@ export interface ProofRun {
 }
 
 export const PROOF_RUN: ProofRun = {
-  chain: "Arbitrum One",
-  explorer: ARBISCAN,
+  chain: "Robinhood Chain",
+  explorer: ROBINHOOD_EXPLORER,
   safe: null,
   steps: [
     {
       id: "create-safe",
-      title: "Create a Safe through the app",
+      title: "Create a Safe through the app on Robinhood Chain",
       detail: "The canonical Safe v1.4.1 factory deploys a Safe owned only by the depositor's wallet. Done as part of the first deposit.",
       txHash: null,
     },
     {
       id: "deposit",
-      title: "Deposit about $30 USDC into Aave",
-      detail: "The Safe approves exactly the amount and supplies it to the Aave v3 Pool. Principal starts earning.",
+      title: "Deposit about $30 USDG into the Steakhouse USDG vault (Morpho)",
+      detail: "The Safe approves exactly the amount of USDG and deposits it into the vault. Principal starts earning.",
       txHash: null,
     },
     {
       id: "withdraw-yield",
       title: "About a week later: withdraw only the earned yield",
-      detail: "The Safe withdraws just the yield (even a few cents). The principal stays in Aave, unchanged.",
+      detail: "The Safe withdraws just the yield (even a few cents). The ~$30 USDG principal stays in the Steakhouse USDG vault, unchanged.",
       txHash: null,
     },
   ],

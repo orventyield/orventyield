@@ -22,11 +22,11 @@ export default function ContractsPage() {
       intro="OrventYield deploys no contracts of its own. These are the existing, public contracts the app talks to, read from the same code the app runs. Check any of them on the block explorer."
       next={{ href: "/docs", label: "Docs" }}
     >
-      <Block title="Mainnet proof run" lead="A real run on Arbitrum One, done through the app with a normal wallet: create a Safe, deposit about $30 USDC into Aave, wait about a week, then withdraw only the earned yield.">
+      <Block title="Mainnet proof run" lead="A real run on Robinhood Chain, done through the app with a normal wallet: create a Safe, deposit about $30 USDG into the Steakhouse USDG vault (Morpho), wait about a week, then withdraw only the earned yield.">
         <div data-testid="proof-run" className="space-y-4">
           <p data-testid="proof-status" className="font-mono text-xs uppercase tracking-widest text-muted">
             {done === total ? (
-              <span className="text-emerald">Complete · {total} of {total} transactions on Arbitrum One</span>
+              <span className="text-emerald">Complete · {total} of {total} transactions on {PROOF_RUN.chain}</span>
             ) : (
               <span className="text-amber">In progress · {done} of {total} transactions published</span>
             )}
@@ -46,7 +46,7 @@ export default function ContractsPage() {
                   </div>
                   {url ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center justify-center rounded-full border border-emerald/40 bg-emerald/10 px-4 text-sm font-semibold text-emerald hover:bg-emerald/20">
-                      View on Arbiscan ↗
+                      View on Blockscout ↗
                     </a>
                   ) : (
                     <span className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 px-4 font-mono text-xs uppercase tracking-wider text-muted">
