@@ -84,13 +84,13 @@ export default function DocsPage() {
         </ul>
       </Block>
 
-      <Block title="Contracts" lead="We deploy no contracts of our own. These are the existing contracts the app calls. The Contracts page also has the bridge tokens and the public mainnet proof run.">
+      <Block title="Contracts" lead="We deploy no contracts of our own. These are the existing contracts the app calls. The Contracts page also has the bridge tokens and live mainnet activity on the vault.">
         <div id="contracts">
           <ContractTables />
         </div>
         <p className="mt-6">
           <Link href="/contracts" className="text-sm font-semibold text-cyan hover:underline">
-            Contracts and mainnet proof run →
+            Contracts and mainnet proof →
           </Link>
         </p>
       </Block>
