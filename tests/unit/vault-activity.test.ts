@@ -27,7 +27,8 @@ describe("live vault activity snapshot (other users of the Steakhouse USDG vault
   });
   it("the page labels them as not made through OrventYield", () => {
     const page = readFileSync("src/app/contracts/page.tsx", "utf8");
-    expect(page).toContain("They were not made through OrventYield and are not part of our proof run");
+    expect(page).toContain("They were not made through OrventYield");
+    expect(page).toContain("Our own run through the app");
   });
   it("formats times the same on server and client", () => {
     expect(fmtUtc("2026-12-17T02:35:40Z")).toBe("17 Dec 2026, 02:35 UTC");
