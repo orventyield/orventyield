@@ -1,58 +1,138 @@
 /**
- * A dated snapshot of REAL activity on the Steakhouse USDG vault (Morpho) on Robinhood Chain: the same vault the app deposits into.
+ * Live activity on the Steakhouse USDG vault (Morpho VaultV2) on Robinhood Chain, read from the chain on every load.
  *
- * These are OTHER people's transactions. They were not made through OrventYield and are NOT part of our proof run (see proofRun.ts);
- * the page must always say so. They show that the vault the app uses is live, liquid and in use: people deposit and withdraw every
- * few seconds.
+ *  - Network activity: every ERC-4626 `Deposit` / `Withdraw` on the vault in the last 24 hours, from anyone.
+ *  - OrventYield activity: only transactions sent through the app, proven by their ERC-8021 attribution (see attribution.ts).
+ *    Found without an indexer: attributed Safe creations on the canonical Safe factory give the app's Safes; the vault's
+ *    events for those Safes are then kept only if their own transaction is attributed too.
  *
- * How it was read (2026-12-17): ERC-4626 `Deposit` / `Withdraw` logs of the vault from the public Robinhood Chain RPC
- * (eth_getLogs over the last 150,000 blocks before the snapshot block), amounts from the event's `assets` field (USDG, 6 decimals),
- * every receipt checked as status 1. To refresh: re-read the logs the same way and replace this snapshot.
+ * Money is bigint (USDG, 6 decimals). Times are block times in milliseconds. This module holds the types and pure helpers;
+ * the chain readers live in vaultActivityReader.ts, loaded only when the section mounts.
  */
+import type { Address, Hex } from "viem";
+import { fmtUsdc } from "./aave/format";
 import { ROBINHOOD, ROBINHOOD_EXPLORER } from "./contracts/robinhood";
 
-export type VaultEventKind = "deposit" | "withdraw";
+export const VAULT: Address = ROBINHOOD.steakhouseUsdgVault;
+export const EXPLORER = ROBINHOOD_EXPLORER;
+export const WINDOW_SECONDS = 86_400;
+export const FEED_SIZE = 8;
+/**
+ * No OrventYield-attributed transaction can exist before this Robinhood Chain block (2026-12-17, before attribution shipped),
+ * so the platform scan starts here instead of at genesis.
+ */
+export const PLATFORM_FROM_BLOCK = 139_990_000n;
 
-export interface VaultEvent {
-  kind: VaultEventKind;
-  txHash: string;
-  /** USDG base units (6 decimals), from the event's `assets`. */
+export type FlowKind = "deposit" | "withdraw";
+
+export interface VaultFlow {
+  kind: FlowKind;
+  txHash: Hex;
+  block: bigint;
+  logIndex: number;
+  /** USDG base units, from the event's `assets`. */
   assets: bigint;
-  /** Block time, ISO 8601 UTC. */
-  time: string;
+  /** The vault share owner (the depositor's account, or the Safe for OrventYield). */
+  owner: Address;
+  /** Block time in ms, when read. */
+  time?: number;
 }
 
-export interface VaultActivity {
-  vault: string;
-  explorer: string;
-  /** Snapshot block and its time (UTC). */
-  asOfBlock: number;
-  asOf: string;
-  /** Counts of Deposit / Withdraw events in the window before the snapshot. */
-  window: { blocks: number; hours: number; deposits: number; withdrawals: number };
-  events: readonly VaultEvent[];
+export interface FlowTotals {
+  count: number;
+  volume: bigint;
 }
 
-export const VAULT_ACTIVITY: VaultActivity = {
-  vault: ROBINHOOD.steakhouseUsdgVault,
-  explorer: ROBINHOOD_EXPLORER,
-  asOfBlock: 139_983_793,
-  asOf: "2026-12-17T02:36:19Z",
-  window: { blocks: 150_000, hours: 4.4, deposits: 779, withdrawals: 242 },
-  events: [
-    { kind: "deposit", txHash: "0xa4ac25c8ffeb0a3ad7dcc92ba40b1943913f4b2bb68a30f02ba331a4fa5debf0", assets: 61_530_000n, time: "2026-12-17T02:35:40Z" },
-    { kind: "deposit", txHash: "0xb3d519a09722ad0c7d1770b0fec2fdbf58172b78d6be240ae70a680a412ef6e6", assets: 35_000_000_000n, time: "2026-12-17T02:34:39Z" },
-    { kind: "deposit", txHash: "0xb2323f00470a4e02335ef19bb78f6f262fa92876c89947543866daa3b1afec06", assets: 100_000_000n, time: "2026-12-17T02:33:49Z" },
-    { kind: "withdraw", txHash: "0xbd2e44b05b10ad2973bd6858a92f2702ee11395df0f472d8285925d94ae76a6e", assets: 116_000_000n, time: "2026-12-17T02:34:36Z" },
-    { kind: "withdraw", txHash: "0x3f9cde73eb6796e1515535dabcffeac9a7fa33915451857e61fdd1641ca157ff", assets: 10_000_000n, time: "2026-12-17T02:34:28Z" },
-    { kind: "withdraw", txHash: "0x07d08ac639c9a59aea16c65bad90b7a71b703655c7a50ae18becedfd23a8df56", assets: 19_710_000n, time: "2026-12-17T02:32:34Z" },
-  ],
-};
+export interface NetworkActivity {
+  fromBlock: bigint;
+  toBlock: bigint;
+  /** Head block time (ms). */
+  asOf: number;
+  deposits: FlowTotals;
+  withdrawals: FlowTotals;
+  /** The newest FEED_SIZE deposits and FEED_SIZE withdrawals, newest first, with block times. */
+  recent: VaultFlow[];
+}
 
-/** "2026-12-17T02:35:40Z" -> "17 Dec 2026, 02:35 UTC" (fixed format, so server and client render the same text). */
+export interface PlatformActivity {
+  fromBlock: bigint;
+  toBlock: bigint;
+  /** Safes created through OrventYield. */
+  safes: number;
+  deposits: FlowTotals;
+  withdrawals: FlowTotals;
+  /** Every attributed vault transaction, newest first; the newest FEED_SIZE carry block times. */
+  events: VaultFlow[];
+}
+
+// ---------- pure helpers ----------
+
+export function totals(flows: readonly VaultFlow[], kind: FlowKind): FlowTotals {
+  let count = 0;
+  let volume = 0n;
+  for (const f of flows) {
+    if (f.kind !== kind) continue;
+    count++;
+    volume += f.assets;
+  }
+  return { count, volume };
+}
+
+export const newestFirst = (flows: readonly VaultFlow[]): VaultFlow[] =>
+  [...flows].sort((a, b) => (a.block === b.block ? b.logIndex - a.logIndex : a.block > b.block ? -1 : 1));
+
+/**
+ * The block about `seconds` before `head`, from the average block time between a sample block and the head.
+ * Never below 0; a degenerate sample (same block or same second) falls back to the sample itself.
+ */
+export function windowStart(head: bigint, headTime: number, sample: bigint, sampleTime: number, seconds: number): bigint {
+  const blocks = head - sample;
+  const span = headTime - sampleTime;
+  if (blocks <= 0n || span <= 0) return sample < 0n ? 0n : sample;
+  const back = (BigInt(Math.ceil(seconds)) * blocks + BigInt(span) - 1n) / BigInt(span);
+  return head > back ? head - back : 0n;
+}
+
+const TX = /^0x[0-9a-fA-F]{64}$/;
+const ADDR = /^0x[0-9a-fA-F]{40}$/;
+export const txUrl = (hash: string | null | undefined): string | null => (hash && TX.test(hash) ? `${EXPLORER}/tx/${hash}` : null);
+export const addrUrl = (a: string | null | undefined): string | null => (a && ADDR.test(a) ? `${EXPLORER}/address/${a}` : null);
+export const shortAddr = (a: string): string => (a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a);
+
+/** USDG with a K / M / B suffix for metric cards, computed in bigint. */
+export function fmtCompact(v: bigint, decimals = 6): string {
+  const neg = v < 0n;
+  const a = neg ? -v : v;
+  const scale = 10n ** BigInt(decimals);
+  for (const [unit, s] of [
+    [1_000_000_000n, "B"],
+    [1_000_000n, "M"],
+    [1_000n, "K"],
+  ] as const) {
+    const u = unit * scale;
+    if (a >= u) {
+      const h = (a * 100n) / u;
+      return `${neg ? "-" : ""}${h / 100n}.${(h % 100n).toString().padStart(2, "0")}${s}`;
+    }
+  }
+  return decimals === 6 ? fmtUsdc(v) : `${neg ? "-" : ""}${a / scale}`;
+}
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-export function fmtUtc(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-  if (!m) return iso;
-  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} UTC`;
+/** 1765938940000 -> "17 Dec 2026, 02:35:40 UTC". */
+export function fmtUtc(ms: number): string {
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = (n: number) => n.toString().padStart(2, "0");
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} UTC`;
 }
+
+/** "12s ago", "4m ago", "3h ago", "2d ago". */
+export function fmtAgo(ms: number, now: number): string {
+  const s = Math.max(0, Math.floor((now - ms) / 1000));
+  if (s < 60) return `${s}s ago`;
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86_400) return `${Math.floor(s / 3600)}h ago`;
+  return `${Math.floor(s / 86_400)}d ago`;
+}
+

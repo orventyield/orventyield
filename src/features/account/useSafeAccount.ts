@@ -13,6 +13,7 @@ import { execCalldata, predictSafeAddress, readCreationCode, safeCall, safeFacto
 import { LOCAL_FORK_CHAIN_ID, LOCAL_FORK_ENABLED } from "@/lib/wagmi";
 import { encodeFunctionData } from "viem";
 import { fmtUsdc } from "@/lib/aave/format";
+import { withAttribution } from "@/lib/attribution";
 import { friendlyTxError } from "./errors";
 import { switchOrAddChain } from "@/lib/chainSwitch";
 import { createTxLock } from "@/lib/txLock";
@@ -166,10 +167,11 @@ export function useSafeAccount({ active = true }: { active?: boolean } = {}) {
         for (const step of active) {
           assertArbitrumTarget(step.to, safe); // refuse any target outside the allowlist before the wallet is asked to sign
           mark(step.id, { status: "wallet" });
-          await client.call({ account: owner, to: step.to, data: step.data }); // simulate: throws with the revert reason
+          const data = withAttribution(step.data); // ERC-8021 tag: marks the tx as sent through OrventYield (see lib/attribution.ts)
+          await client.call({ account: owner, to: step.to, data }); // simulate: throws with the revert reason
           // Safe transactions get gas headroom (see withGasBuffer); plain wallet transactions keep the wallet's own estimate.
-          const gas = step.to.toLowerCase() === safe?.toLowerCase() ? withGasBuffer(await client.estimateGas({ account: owner, to: step.to, data: step.data })) : undefined;
-          const hash = await sendTransactionAsync({ to: step.to, data: step.data, chainId, gas });
+          const gas = step.to.toLowerCase() === safe?.toLowerCase() ? withGasBuffer(await client.estimateGas({ account: owner, to: step.to, data })) : undefined;
+          const hash = await sendTransactionAsync({ to: step.to, data, chainId, gas });
           mark(step.id, { status: "pending", hash });
           const receipt = await client.waitForTransactionReceipt({ hash });
           if (receipt.status !== "success") throw new Error("execution reverted");
