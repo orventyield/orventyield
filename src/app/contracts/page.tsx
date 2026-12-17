@@ -7,7 +7,7 @@ import { MainnetActivity } from "@/components/pages/MainnetActivity";
 
 export const metadata: Metadata = {
   title: "Contracts · OrventYield",
-  description: "Every contract address OrventYield uses on Arbitrum One and Robinhood Chain, with explorer links, and live mainnet activity on the Steakhouse USDG vault, including transactions made through OrventYield.",
+  description: "Every contract address OrventYield uses on Arbitrum One and Robinhood Chain, with explorer links, and live mainnet activity on the Steakhouse USDG vault.",
 };
 
 export default function ContractsPage() {

@@ -3,14 +3,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { fmtUsdc } from "@/lib/aave/format";
 import { useMainnetActivity, type Loadable } from "@/features/vault/useMainnetActivity";
-import { VAULT, addrUrl, fmtAgo, fmtCompact, fmtUtc, shortAddr, txUrl, type FlowTotals, type VaultFlow } from "@/lib/vaultActivity";
+import { VAULT, addrUrl, fmtAgo, fmtCompact, fmtUtc, shortAddr, txUrl, type VaultFlow } from "@/lib/vaultActivity";
 
-/** Live deposits and withdrawals on the Steakhouse USDG vault, and OrventYield's own attributed transactions beside them. */
+/** Live deposits and withdrawals on the Steakhouse USDG vault. */
 export function MainnetActivity() {
-  const { network, platform, refresh } = useMainnetActivity();
+  const { network, refresh } = useMainnetActivity();
   const now = useNow(15_000);
   const [filter, setFilter] = useState<Filter>("all");
-  const ours = new Set((platform.data?.events ?? []).map((e) => e.txHash.toLowerCase()));
   const n = network.data;
   const net = n ? n.deposits.volume - n.withdrawals.volume : 0n;
 
@@ -41,43 +40,11 @@ export function MainnetActivity() {
           state={network}
           rows={n?.recent.filter((r) => filter === "all" || r.kind === filter).slice(0, FEED_ROWS)}
           now={now}
-          ours={ours}
           onRetry={refresh}
           empty={filter === "withdraw" ? "No withdrawals in the last 24 hours." : filter === "deposit" ? "No deposits in the last 24 hours." : "No deposits or withdrawals in the last 24 hours."}
         />
       </Panel>
-
-      <PlatformPanel state={platform} now={now} onRetry={refresh} />
     </div>
-  );
-}
-
-function PlatformPanel({ state, now, onRetry }: { state: Loadable<NonNullable<ReturnType<typeof useMainnetActivity>["platform"]["data"]>>; now: number; onRetry: () => void }) {
-  const p = state.data;
-  return (
-    <Panel
-      testId="platform-activity"
-      accent
-      title="OrventYield transactions"
-      tag="Attributed on-chain · ERC-8021"
-      action={p && <span className="font-mono text-[11px] text-muted">since block {p.fromBlock.toLocaleString("en-US")}</span>}
-    >
-      <div className="grid grid-cols-3 divide-x divide-line border-b border-line">
-        <MiniStat testId="platform-deposits" label="Deposits" loading={!p} totals={p?.deposits} />
-        <MiniStat testId="platform-withdrawals" label="Withdrawals" loading={!p} totals={p?.withdrawals} />
-        <div className="px-4 py-4 sm:px-5">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-muted">Safes</p>
-          {p ? <p data-testid="platform-safes" className="mt-1 text-xl font-bold tabular text-fg">{p.safes.toLocaleString("en-US")}</p> : <Bar className="mt-2 h-6 w-10" />}
-        </div>
-      </div>
-      <Feed
-        state={state}
-        rows={p?.events.slice(0, 8)}
-        now={now}
-        onRetry={onRetry}
-        empty="No transactions through OrventYield yet. Deposits and withdrawals made from the dashboard are tagged on-chain and appear here once confirmed."
-      />
-    </Panel>
   );
 }
 
@@ -172,29 +139,13 @@ function Metric({ label, window, value, sub, tone, loading, testId }: { label: s
   );
 }
 
-function MiniStat({ label, totals, loading, testId }: { label: string; totals?: FlowTotals; loading: boolean; testId: string }) {
+function Panel({ title, tag, action, testId, children }: { title: string; tag: string; action?: ReactNode; testId: string; children: ReactNode }) {
   return (
-    <div data-testid={testId} className="px-4 py-4 sm:px-5">
-      <p className="font-mono text-[11px] uppercase tracking-wider text-muted">{label}</p>
-      {loading || !totals ? (
-        <Bar className="mt-2 h-6 w-12" />
-      ) : (
-        <>
-          <p className="mt-1 text-xl font-bold tabular text-fg">{totals.count.toLocaleString("en-US")}</p>
-          <p className="font-mono text-[11px] text-muted">{fmtCompact(totals.volume)} USDG</p>
-        </>
-      )}
-    </div>
-  );
-}
-
-function Panel({ title, tag, action, accent, testId, children }: { title: string; tag: string; action?: ReactNode; accent?: boolean; testId: string; children: ReactNode }) {
-  return (
-    <section data-testid={testId} className={`glass-card overflow-hidden rounded-2xl ${accent ? "border-cyan/25!" : ""}`}>
+    <section data-testid={testId} className="glass-card overflow-hidden rounded-2xl">
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="text-sm font-bold text-fg">{title}</h3>
-          <span data-testid={`${testId}-tag`} className={`rounded-full px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider ${accent ? "bg-cyan/10 text-cyan" : "bg-white/5 text-muted"}`}>
+          <span data-testid={`${testId}-tag`} className="rounded-full bg-white/5 px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-muted">
             {tag}
           </span>
         </div>
@@ -205,7 +156,7 @@ function Panel({ title, tag, action, accent, testId, children }: { title: string
   );
 }
 
-function Feed({ state, rows, now, ours, onRetry, empty }: { state: Loadable<unknown>; rows?: VaultFlow[]; now: number; ours?: Set<string>; onRetry: () => void; empty: string }) {
+function Feed({ state, rows, now, onRetry, empty }: { state: Loadable<unknown>; rows?: VaultFlow[]; now: number; onRetry: () => void; empty: string }) {
   return (
     <div>
       {state.error && (
@@ -243,7 +194,7 @@ function Feed({ state, rows, now, ours, onRetry, empty }: { state: Loadable<unkn
           </div>
           <ul>
             {rows.map((r, i) => (
-              <FlowRow key={`${r.txHash}-${r.logIndex}`} row={r} now={now} first={i === 0} ours={ours?.has(r.txHash.toLowerCase())} />
+              <FlowRow key={`${r.txHash}-${r.logIndex}`} row={r} now={now} first={i === 0} />
             ))}
           </ul>
         </>
@@ -252,7 +203,7 @@ function Feed({ state, rows, now, ours, onRetry, empty }: { state: Loadable<unkn
   );
 }
 
-function FlowRow({ row, now, first, ours }: { row: VaultFlow; now: number; first: boolean; ours?: boolean }) {
+function FlowRow({ row, now, first }: { row: VaultFlow; now: number; first: boolean }) {
   const url = txUrl(row.txHash);
   const dep = row.kind === "deposit";
   return (
@@ -269,7 +220,6 @@ function FlowRow({ row, now, first, ours }: { row: VaultFlow; now: number; first
           <span className="truncate">
             {fmtUsdc(row.assets)} <span className="font-normal text-muted">USDG</span>
           </span>
-          {ours && <span className="rounded bg-cyan/10 px-1.5 py-0.5 font-sans text-[10px] font-semibold text-cyan">OrventYield</span>}
         </span>
       </div>
       <span className="hidden truncate font-mono text-xs text-muted sm:block" title={row.owner}>
